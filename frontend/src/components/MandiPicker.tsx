@@ -107,7 +107,7 @@ export const MandiPicker: React.FC<MandiPickerProps> = ({
       {/* Quick Dropdown: All 115 Karnataka Mandis */}
       <div className="space-y-1.5">
         <label className="text-xs font-extrabold uppercase tracking-wider text-ink-muted flex items-center justify-between">
-          <span>{language === "kn" ? "ಕರ್ನಾಟಕದ ಎಲ್ಲಾ ಮಾರುಕಟ್ಟೆಗಳು (115)" : language === "hi" ? "कर्नाटक की सभी 115 मंडियां" : "All Karnataka Markets (115 Mandis)"}</span>
+          <span>{language === "kn" ? `ಲಭ್ಯವಿರುವ ಮಾರುಕಟ್ಟೆಗಳು (${mandis.length})` : language === "hi" ? `उपलब्ध मंडियां (${mandis.length})` : `Available Markets (${mandis.length} Mandis)`}</span>
           <span className="text-[11px] font-normal text-primary">Direct Dropdown</span>
         </label>
         <select

@@ -159,7 +159,8 @@ export default function HomePage() {
     ]).then(([cropsRes, distsRes, mandisRes, covRes]) => {
       setCrops(cropsRes);
       setDistricts(distsRes);
-      setMandis(mandisRes);
+      const validMandis = mandisRes.filter((m) => !m.is_quarantined && Boolean(m.last_reported_date));
+      setMandis(validMandis);
       setCoverageSummary(covRes);
 
       // Default crop: first crop in list, preferably one with active reports
@@ -168,8 +169,8 @@ export default function HomePage() {
         setCrop(defaultCrop.name || defaultCrop.name_en || defaultCrop.crop_id || "Onion");
       }
       // Default mandi: first reporting mandi in list
-      if (mandisRes.length > 0) {
-        const defaultMandi = mandisRes.find((m) => m.tier === "Tier B" && !m.is_quarantined) || mandisRes[0];
+      if (validMandis.length > 0) {
+        const defaultMandi = validMandis.find((m) => m.tier === "Tier B") || validMandis[0];
         setFarmerLocation(defaultMandi.name || defaultMandi.name_en || defaultMandi.mandi_id || "BENGALURU");
       }
     }).catch((err) => {
