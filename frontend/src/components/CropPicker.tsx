@@ -65,7 +65,7 @@ export const CropPicker: React.FC<CropPickerProps> = ({
       {/* Quick Dropdown: All 102 Karnataka Crops */}
       <div className="space-y-1.5">
         <label className="text-xs font-extrabold uppercase tracking-wider text-ink-muted flex items-center justify-between">
-          <span>{language === "kn" ? "ಕರ್ನಾಟಕದ ಎಲ್ಲಾ ಬೆಳೆಗಳು (102)" : language === "hi" ? "कर्नाटक की सभी फसलें (102)" : "All Karnataka Crops (102)"}</span>
+          <span>{language === "kn" ? `ಲಭ್ಯವಿರುವ ಬೆಳೆಗಳು (${crops.length})` : language === "hi" ? `उपलब्ध फसलें (${crops.length})` : `Available Crops (${crops.length})`}</span>
           <span className="text-[11px] font-normal text-primary">Direct Dropdown</span>
         </label>
         <select

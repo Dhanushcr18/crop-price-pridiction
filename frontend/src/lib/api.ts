@@ -192,7 +192,11 @@ export async function getOfficerReview(
 // All-Crop & All-Mandi Dynamic Endpoints
 // ---------------------------------------------------------------------------
 
-export async function getCrops(): Promise<CropInfo[]> {
+export async function getCrops(mandi?: string, radiusKm: number = 150): Promise<CropInfo[]> {
+  if (mandi) {
+    const query = `?mandi=${encodeURIComponent(mandi)}&radius_km=${radiusKm}`;
+    return fetchWithCache<CropInfo[]>(`${API_BASE}/api/crops${query}`, `crops_${mandi}_${radiusKm}`);
+  }
   return fetchWithCache<CropInfo[]>(`${API_BASE}/api/crops`, "all_crops");
 }
 

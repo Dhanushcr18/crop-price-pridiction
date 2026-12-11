@@ -158,10 +158,13 @@ def get_health():
 
 
 @app.get("/api/crops", response_model=List[CropInfo], tags=["Master Data"])
-def get_crops():
-    """Returns all 102 monitored crops in Karnataka with categories, units, and translations."""
+def get_crops(
+    mandi: Optional[str] = Query(None, description="Optional mandi filter to return only crops with real price data nearby"),
+    radius_km: float = Query(150.0, description="Radius in km for nearby mandi crop availability")
+):
+    """Returns monitored crops in Karnataka, optionally filtered to crops with real price data at or near a mandi."""
     service = AdvisorService.get_instance()
-    return service.get_crops()
+    return service.get_crops(mandi=mandi, radius_km=radius_km)
 
 
 @app.get("/api/districts", response_model=List[DistrictInfo], tags=["Master Data"])
