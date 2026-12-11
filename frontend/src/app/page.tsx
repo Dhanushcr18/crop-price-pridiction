@@ -63,9 +63,38 @@ import {
   getCoverageSummary,
 } from "../lib/api";
 import { formatCurrency, formatPercent } from "../lib/formatter";
-import defaultCrops from "../data/masterCrops.json";
-import defaultMandis from "../data/masterMandis.json";
 import defaultDistricts from "../data/masterDistricts.json";
+
+const TRAINED_CROP_SET = new Set(["onion"]);
+const TRAINED_MANDI_SET = new Set([
+  "bengaluru (yeshwanthpur)",
+  "bengaluru",
+  "chikkaballapur",
+  "kolar",
+]);
+const TRAINED_DISTRICT_SET = new Set([
+  "bengaluru urban",
+  "bengaluru",
+  "chikkaballapur",
+  "kolar",
+]);
+
+function isTrainedCrop(c: CropInfo): boolean {
+  const n = (c.name || c.name_en || c.crop_id || "").toLowerCase().trim();
+  return TRAINED_CROP_SET.has(n);
+}
+
+function isTrainedMandi(m: MandiDetailItem): boolean {
+  return [m.name, m.name_en, m.mandi_id]
+    .filter(Boolean)
+    .some((n) => TRAINED_MANDI_SET.has(String(n).toLowerCase().trim()));
+}
+
+function isTrainedDistrict(d: DistrictInfo): boolean {
+  return [d.name, d.name_en, d.district_code]
+    .filter(Boolean)
+    .some((n) => TRAINED_DISTRICT_SET.has(String(n).toLowerCase().trim()));
+}
 
 export default function HomePage() {
   const [language, setLanguage] = useState<Language>("kn");
@@ -85,17 +114,18 @@ export default function HomePage() {
   const totalSteps = 6;
   const [activeMode, setActiveMode] = useState<"advisor" | "crop_area">("advisor");
 
-  // Dynamic Master Data (initialized with bundled 102 crops and 115 mandis)
-  const [crops, setCrops] = useState<CropInfo[]>(defaultCrops as any);
+  // Dynamic master data; the API limits choices to pairs with verified reports.
+  const [crops, setCrops] = useState<CropInfo[]>([]);
   const [districts, setDistricts] = useState<DistrictInfo[]>(defaultDistricts as any);
-  const [mandis, setMandis] = useState<MandiDetailItem[]>(defaultMandis as any);
+  const [mandis, setMandis] = useState<MandiDetailItem[]>([]);
+  const [masterDataLoaded, setMasterDataLoaded] = useState<boolean>(false);
   const [previewPrice, setPreviewPrice] = useState<TodayPriceResponse | null>(null);
   const [spatialWhereData, setSpatialWhereData] = useState<WhereToSellSpatialResponse | null>(null);
   const [coverageSummary, setCoverageSummary] = useState<CoverageSummaryResponse | null>(null);
 
   // Form Inputs (dynamic default from data)
-  const [crop, setCrop] = useState<string>((defaultCrops[0] as any)?.name_en || "Onion");
-  const [farmerLocation, setFarmerLocation] = useState<string>((defaultMandis[0] as any)?.name_en || "BENGALURU");
+  const [crop, setCrop] = useState<string>("");
+  const [farmerLocation, setFarmerLocation] = useState<string>("");
   const [quantity, setQuantity] = useState<number>(30);
   const [storageType, setStorageType] = useState<string>("warehouse");
   const [hasTraderDebt, setHasTraderDebt] = useState<boolean>(false);
@@ -150,54 +180,38 @@ export default function HomePage() {
       .then((h) => setHealth(h))
       .catch((err) => console.warn("Health check error:", err));
 
-    // Load master crops, districts, and mandis dynamically
-    Promise.all([
-      getCrops(),
-      getDistricts(),
-      getMandisFiltered(),
-      getCoverageSummary()
-    ]).then(([cropsRes, distsRes, mandisRes, covRes]) => {
-      setCrops(cropsRes);
-      setDistricts(distsRes);
-      const validMandis = mandisRes.filter((m) => !m.is_quarantined && Boolean(m.last_reported_date));
-      setMandis(validMandis);
-      setCoverageSummary(covRes);
+    // Load only crop/market choices that have a verified report.
+    Promise.all([getCrops(), getDistricts(), getMandisFiltered(), getCoverageSummary()])
+      .then(([cropsRes, distsRes, mandisRes, covRes]) => {
+        const trainedCrops = cropsRes.filter(isTrainedCrop);
+        const trainedDists = distsRes.filter(isTrainedDistrict);
+        const trainedMandis = mandisRes.filter(
+          (m) => isTrainedMandi(m) && !m.is_quarantined && !m.all_quarantined
+        );
 
-      // Default crop: first crop in list, preferably one with active reports
-      if (cropsRes.length > 0) {
-        const defaultCrop = cropsRes.find((c) => (c.reporting_markets_count || c.reporting_mandis_count || 0) > 0) || cropsRes[0];
-        setCrop(defaultCrop.name || defaultCrop.name_en || defaultCrop.crop_id || "Onion");
-      }
-      // Default mandi: first reporting mandi in list
-      if (validMandis.length > 0) {
-        const defaultMandi = validMandis.find((m) => m.tier === "Tier B") || validMandis[0];
-        setFarmerLocation(defaultMandi.name || defaultMandi.name_en || defaultMandi.mandi_id || "BENGALURU");
-      }
-    }).catch((err) => {
-      console.warn("Failed to load master data:", err);
-    });
-  }, []);
+        const defaultCrop = trainedCrops[0] || cropsRes[0];
+        const defaultCropName = defaultCrop
+          ? defaultCrop.name || defaultCrop.name_en || defaultCrop.crop_id || ""
+          : "";
 
-  // Filter crops to only those with real price data at the selected mandi
-  useEffect(() => {
-    if (!farmerLocation) return;
-    getCrops(farmerLocation)
-      .then((availableCrops) => {
-        setCrops(availableCrops);
-        if (availableCrops.length > 0) {
-          const stillAvailable = availableCrops.some(
-            (c) => (c.name || c.name_en || c.crop_id || "").toLowerCase() === crop.toLowerCase()
-          );
-          if (!stillAvailable) {
-            const first = availableCrops[0];
-            setCrop(first.name || first.name_en || first.crop_id || "");
-          }
+        setCrops(trainedCrops);
+        setDistricts(trainedDists);
+        setMandis(trainedMandis);
+        setCoverageSummary(covRes);
+
+        setCrop(defaultCropName);
+        if (trainedMandis.length > 0) {
+          const defaultMandi = trainedMandis.find((m) => m.tier === "Tier B") || trainedMandis[0];
+          setFarmerLocation(defaultMandi.name || defaultMandi.name_en || defaultMandi.mandi_id || "");
         } else {
-          setCrop("");
+          setFarmerLocation("");
         }
+        setMasterDataLoaded(true);
       })
-      .catch((err) => console.warn("Failed to filter crops for mandi:", err));
-  }, [farmerLocation]);
+      .catch((err) => {
+        console.warn("Failed to load master data:", err);
+      });
+  }, []);
 
   // Update preview price whenever crop or location changes
   useEffect(() => {
