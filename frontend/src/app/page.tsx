@@ -336,21 +336,45 @@ export default function HomePage() {
       let resolvedAdvice: AdviceResponse | null = adviceRes;
       if (!resolvedAdvice) {
         const modalP = todayPriceRes?.headline_price?.modal_price;
-        const topDest = resolvedWhere?.ranked_mandis?.[0]?.mandi || farmerLocation;
-        const gainQtl = resolvedWhere?.ranked_mandis?.[0]?.gain_over_local_per_qtl || 0;
+        const topRanked = resolvedWhere?.ranked_mandis?.[0];
+        const topDest = topRanked?.mandi || farmerLocation;
+        const isUnderReview = todayPriceRes?.status === "Data under review";
+
+        let fallbackSummary = "";
+        if (isUnderReview) {
+          fallbackSummary = language === "kn"
+            ? `${farmerLocation} ಮಾರುಕಟ್ಟೆಯ ದತ್ತಾಂಶ ಪರಿಶೀಲನೆಯಲ್ಲಿದೆ (Data under review).`
+            : language === "hi"
+            ? `${farmerLocation} मंडी का डेटा समीक्षाधीन है (Data under review)।`
+            : `Data under review for ${farmerLocation} APMC.`;
+        } else if (modalP) {
+          fallbackSummary = language === "kn"
+            ? `${farmerLocation} ನಲ್ಲಿ ${crop} ಇಂದಿನ ವರದಿಯಾದ ಮಾದರಿ ದರ ₹${modalP.toLocaleString("en-IN")}/ಕ್ವಿಂಟಾಲ್.`
+            : `${crop} at ${farmerLocation}: Latest reported modal price is ₹${modalP.toLocaleString("en-IN")}/qtl.`;
+        } else if (topRanked) {
+          const netP = Math.round(topRanked.net_price_p50).toLocaleString("en-IN");
+          fallbackSummary = language === "kn"
+            ? `${farmerLocation} ನಲ್ಲಿ ${crop} ಗೆ ವರದಿ ದಾಖಲಾಗಿಲ್ಲ. ಹತ್ತಿರದ ${topDest} (${topRanked.distance_km} ಕಿ.ಮೀ) ಮಾರುಕಟ್ಟೆಯಲ್ಲಿ ನಿವ್ವಳ ಮಾದರಿ ದರ ₹${netP}/ಕ್ವಿಂಟಾಲ್ ಇದೆ.`
+            : language === "hi"
+            ? `${farmerLocation} में ${crop} का भाव दर्ज नहीं है। निकटतम ${topDest} (${topRanked.distance_km} किमी) में निवल मॉडल भाव ₹${netP}/क्विंटल है।`
+            : `No report for ${crop} at ${farmerLocation} today. Nearby ${topDest} (${topRanked.distance_km} km away) offers a net price of ₹${netP}/qtl.`;
+        } else {
+          fallbackSummary = language === "kn"
+            ? `${farmerLocation} ಮಾರುಕಟ್ಟೆಯಲ್ಲಿ ${crop} ಗೆ ಯಾವುದೇ ಇತ್ತೀಚಿನ ವರದಿ ದಾಖಲಾಗಿಲ್ಲ.`
+            : language === "hi"
+            ? `${farmerLocation} मंडी में ${crop} के लिए कोई हालिया रिपोर्ट दर्ज नहीं है।`
+            : `No recent transaction recorded for ${crop} at ${farmerLocation}.`;
+        }
+
         resolvedAdvice = {
-          summary_sentence: modalP
-            ? (language === "kn"
-                ? `${farmerLocation} ನಲ್ಲಿ ${crop} ಇಂದಿನ ವರದಿಯಾದ ಮಾದರಿ ದರ ₹${modalP.toLocaleString("en-IN")}/ಕ್ವಿಂಟಾಲ್.`
-                : `${crop} at ${farmerLocation}: Latest reported modal price is ₹${modalP.toLocaleString("en-IN")}/qtl.`)
-            : (language === "kn" ? `${farmerLocation} ಮಾರುಕಟ್ಟೆಗೆ ಇಂದಿನ ವರದಿ ಪರಿಶೀಲನೆಯಲ್ಲಿದೆ.` : `Market report for ${farmerLocation} is under review.`),
+          summary_sentence: fallbackSummary,
           full_advice_text: language === "kn"
             ? "ಅಧಿಕೃತ KSAMB ದೈನಂದಿನ ವರದಿ ಪ್ರಕಾರ ನೈಜ ದರಗಳನ್ನು ನೀಡಲಾಗಿದೆ. ಅಂತಿಮ ನಿರ್ಧಾರ ರೈತರದ್ದು."
             : "Prices are based on verified KSAMB daily reports. The final selling decision belongs to the farmer.",
           language: language,
           recommended_mandi: topDest,
           best_timing_days: 0,
-          expected_net_gain_total: resolvedWhere?.ranked_mandis?.[0]?.total_gain_rs || 0,
+          expected_net_gain_total: topRanked?.total_gain_rs || 0,
           p10_p90_range: todayPriceRes?.headline_price ? `₹${todayPriceRes.headline_price.min_price} - ₹${todayPriceRes.headline_price.max_price}` : "Spot Only",
           has_low_confidence: true,
           low_confidence_notice: "Tier B: Forward ML forecasts disabled until 2-year history exists.",
