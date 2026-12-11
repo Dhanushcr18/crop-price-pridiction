@@ -133,7 +133,7 @@ class AdvisorService:
         mandi: Optional[str] = None,
         radius_km: float = 150.0
     ) -> List[Dict[str, Any]]:
-        """Returns monitored crops from master catalog, optionally filtered to crops with real data at or near a mandi."""
+        """Returns monitored crops from master catalog, optionally filtered to crops with real data at the selected mandi."""
         if self.df_crops is None:
             return []
 
@@ -141,31 +141,10 @@ class AdvisorService:
             return self.df_crops.to_dict(orient="records")
 
         mandi_clean = mandi.strip()
-        f_lat, f_lon = None, None
-        if self.df_mandis is not None:
-            loc_match = self.df_mandis[
-                (self.df_mandis["raw_market_name"].str.lower() == mandi_clean.lower()) |
-                (self.df_mandis["name_en"].str.lower() == mandi_clean.lower()) |
-                (self.df_mandis["mandi_id"] == mandi_clean.lower())
-            ]
-            if not loc_match.empty:
-                f_lat = float(loc_match["lat"].iloc[0])
-                f_lon = float(loc_match["lon"].iloc[0])
-
-        # Find nearby non-quarantined mandis within radius_km
-        nearby_mandis = set()
-        if f_lat is not None and f_lon is not None and self.df_mandis is not None:
-            for _, mr in self.df_mandis.iterrows():
-                raw_m = str(mr["raw_market_name"]).upper()
-                if raw_m in self.fully_quarantined_mandis:
-                    continue
-                dist, _ = get_road_distance_km(f_lat, f_lon, float(mr["lat"]), float(mr["lon"]))
-                if dist <= radius_km:
-                    nearby_mandis.add(raw_m)
-                    nearby_mandis.add(str(mr["name_en"]).upper())
+        if mandi_clean.upper() in self.fully_quarantined_mandis:
+            return []
 
         local_crops = set()
-        nearby_crops = set()
 
         for df_src in [self.panel_df, self.non_quintal_df]:
             if df_src is None or df_src.empty:
@@ -179,21 +158,9 @@ class AdvisorService:
             ) & (~m_series.isin(self.fully_quarantined_mandis))
             local_crops.update(c_series[is_local].tolist())
 
-            if nearby_mandis:
-                is_nearby = m_series.isin(nearby_mandis)
-                nearby_crops.update(c_series[is_nearby].tolist())
-
-        valid_crops = local_crops | nearby_crops
         records = self.df_crops.to_dict(orient="records")
-        filtered = [r for r in records if str(r.get("name_en", "")).lower() in valid_crops]
-
-        # Sort local crops first, then by reporting_mandis_count descending
-        filtered.sort(
-            key=lambda r: (
-                0 if str(r.get("name_en", "")).lower() in local_crops else 1,
-                -int(r.get("reporting_mandis_count", 0))
-            )
-        )
+        filtered = [r for r in records if str(r.get("name_en", "")).lower() in local_crops]
+        filtered.sort(key=lambda r: -int(r.get("reporting_mandis_count", 0)))
         return filtered
 
     def get_districts(self) -> List[Dict[str, Any]]:

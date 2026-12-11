@@ -177,13 +177,13 @@ export default function HomePage() {
     });
   }, []);
 
-  // Filter crops to only those with real price data at or near the selected mandi
+  // Filter crops to only those with real price data at the selected mandi
   useEffect(() => {
     if (!farmerLocation) return;
     getCrops(farmerLocation)
       .then((availableCrops) => {
+        setCrops(availableCrops);
         if (availableCrops.length > 0) {
-          setCrops(availableCrops);
           const stillAvailable = availableCrops.some(
             (c) => (c.name || c.name_en || c.crop_id || "").toLowerCase() === crop.toLowerCase()
           );
@@ -191,6 +191,8 @@ export default function HomePage() {
             const first = availableCrops[0];
             setCrop(first.name || first.name_en || first.crop_id || "");
           }
+        } else {
+          setCrop("");
         }
       })
       .catch((err) => console.warn("Failed to filter crops for mandi:", err));
