@@ -63,7 +63,9 @@ import {
   getCoverageSummary,
 } from "../lib/api";
 import { formatCurrency, formatPercent } from "../lib/formatter";
+import defaultCrops from "../data/masterCrops.json";
 import defaultDistricts from "../data/masterDistricts.json";
+import defaultMandis from "../data/masterMandis.json";
 
 const TRAINED_CROP_SET = new Set(["onion"]);
 const TRAINED_MANDI_SET = new Set([
@@ -114,18 +116,24 @@ export default function HomePage() {
   const totalSteps = 6;
   const [activeMode, setActiveMode] = useState<"advisor" | "crop_area">("advisor");
 
-  // Dynamic master data; the API limits choices to pairs with verified reports.
-  const [crops, setCrops] = useState<CropInfo[]>([]);
-  const [districts, setDistricts] = useState<DistrictInfo[]>(defaultDistricts as any);
-  const [mandis, setMandis] = useState<MandiDetailItem[]>([]);
+  // Dynamic master data; filtered to trained model scope (Onion in Bengaluru, Chikkaballapur, Kolar).
+  const [crops, setCrops] = useState<CropInfo[]>(() => (defaultCrops as any[]).filter(isTrainedCrop));
+  const [districts, setDistricts] = useState<DistrictInfo[]>(() => (defaultDistricts as any[]).filter(isTrainedDistrict));
+  const [mandis, setMandis] = useState<MandiDetailItem[]>(() => (defaultMandis as any[]).filter(isTrainedMandi));
   const [masterDataLoaded, setMasterDataLoaded] = useState<boolean>(false);
   const [previewPrice, setPreviewPrice] = useState<TodayPriceResponse | null>(null);
   const [spatialWhereData, setSpatialWhereData] = useState<WhereToSellSpatialResponse | null>(null);
   const [coverageSummary, setCoverageSummary] = useState<CoverageSummaryResponse | null>(null);
 
-  // Form Inputs (dynamic default from data)
-  const [crop, setCrop] = useState<string>("");
-  const [farmerLocation, setFarmerLocation] = useState<string>("");
+  // Form Inputs (dynamic default from filtered master data)
+  const [crop, setCrop] = useState<string>(() => {
+    const initial = (defaultCrops as any[]).filter(isTrainedCrop)[0];
+    return initial ? (initial.name || initial.name_en || initial.crop_id || "") : "";
+  });
+  const [farmerLocation, setFarmerLocation] = useState<string>(() => {
+    const initial = (defaultMandis as any[]).filter(isTrainedMandi)[0];
+    return initial ? (initial.name || initial.name_en || initial.mandi_id || "") : "";
+  });
   const [quantity, setQuantity] = useState<number>(30);
   const [storageType, setStorageType] = useState<string>("warehouse");
   const [hasTraderDebt, setHasTraderDebt] = useState<boolean>(false);
