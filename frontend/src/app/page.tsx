@@ -346,8 +346,10 @@ export default function HomePage() {
       }
 
       // Safe fallbacks to guarantee UI always renders without blank screen
-      let resolvedWhere: WhereToSellResponse | null = whereRes;
+      let resolvedWhere: WhereToSellResponse | null =
+        whereRes && Array.isArray((whereRes as any).ranked_mandis) ? whereRes : null;
       if (!resolvedWhere && spatialRes?.results) {
+        const localRow = spatialRes.results.find((r) => r.is_local);
         resolvedWhere = {
           farmer_location: farmerLocation,
           quantity_quintals: quantity,
@@ -369,8 +371,8 @@ export default function HomePage() {
             fees_and_commission_per_qtl: r.fees_and_commission_per_qtl,
             shrinkage_loss_per_qtl: r.transit_shrinkage_per_qtl,
           })),
-          local_mandi_net_p10: spatialRes.results[0]?.net_price_min || 0,
-          local_mandi_net_p50: spatialRes.results[0]?.net_price_modal || 0,
+          local_mandi_net_p10: localRow?.net_price_min || 0,
+          local_mandi_net_p50: localRow?.net_price_modal || 0,
           provenance: "real",
           is_synthetic: false,
           disclaimer: "This is advice, the decision is yours.",
