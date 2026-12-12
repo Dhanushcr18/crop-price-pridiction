@@ -1290,9 +1290,19 @@ export default function HomePage() {
                     {t.todayRealization}
                   </span>
                   <div className="flex items-baseline gap-2 mt-2">
-                    <span className="text-2xl sm:text-3xl font-black text-white tabular-nums">
-                      {forecastData?.spot_price_today ? `₹${(quantity * forecastData.spot_price_today).toLocaleString("en-IN")}` : t.notAvailable}
-                    </span>
+                    {(() => {
+                      const localUnitPrice =
+                        forecastData?.spot_price_today ||
+                        whereData?.local_mandi_net_p50 ||
+                        previewPrice?.headline_price?.modal_price ||
+                        whenData?.price_today ||
+                        0;
+                      return (
+                        <span className="text-2xl sm:text-3xl font-black text-white tabular-nums">
+                          {localUnitPrice > 0 ? `₹${Math.round(quantity * localUnitPrice).toLocaleString("en-IN")}` : t.notAvailable}
+                        </span>
+                      );
+                    })()}
                     <span className="text-xs text-white/70">
                       ({quantity} Qtl)
                     </span>
@@ -1310,13 +1320,13 @@ export default function HomePage() {
                   </div>
                   <div className="flex items-baseline gap-2 mt-2">
                     <span className="text-2xl sm:text-3xl font-black text-primary tabular-nums">
-                      {whenData?.price_today && whenData?.max_expected_gain_per_qtl
-                        ? `₹${(quantity * (whenData.price_today + whenData.max_expected_gain_per_qtl)).toLocaleString("en-IN")}`
+                      {whenData?.price_today
+                        ? `₹${Math.round(quantity * (whenData.price_today + (whenData.max_expected_gain_per_qtl || 0))).toLocaleString("en-IN")}`
                         : t.notAvailable}
                     </span>
-                    {whenData?.price_today && whenData?.max_expected_gain_per_qtl ? (
+                    {whenData?.price_today && (whenData?.max_expected_gain_per_qtl || 0) > 0 ? (
                       <span className="text-xs font-bold text-primary">
-                        (+₹{(quantity * whenData.max_expected_gain_per_qtl).toLocaleString("en-IN")})
+                        (+₹{Math.round(quantity * whenData.max_expected_gain_per_qtl).toLocaleString("en-IN")})
                       </span>
                     ) : null}
                   </div>
