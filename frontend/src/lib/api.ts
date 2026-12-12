@@ -30,7 +30,7 @@ async function fetchWithCache<T>(url: string, cacheKey: string, options?: Reques
     const data = await res.json();
     if (typeof window !== "undefined") {
       try {
-        localStorage.setItem(`fsa_cache_${cacheKey}`, JSON.stringify(data));
+        localStorage.setItem(`fsa_v2_cache_${cacheKey}`, JSON.stringify(data));
       } catch {
         // quota exceeded or private mode
       }
@@ -38,7 +38,7 @@ async function fetchWithCache<T>(url: string, cacheKey: string, options?: Reques
     return data;
   } catch (err) {
     if (typeof window !== "undefined") {
-      const cached = localStorage.getItem(`fsa_cache_${cacheKey}`);
+      const cached = localStorage.getItem(`fsa_v2_cache_${cacheKey}`);
       if (cached) {
         console.warn(`Network unavailable, returning cached offline response for ${cacheKey}`);
         return JSON.parse(cached);
@@ -195,9 +195,9 @@ export async function getOfficerReview(
 export async function getCrops(mandi?: string, radiusKm: number = 150): Promise<CropInfo[]> {
   if (mandi) {
     const query = `?mandi=${encodeURIComponent(mandi)}&radius_km=${radiusKm}`;
-    return fetchWithCache<CropInfo[]>(`${API_BASE}/api/crops${query}`, `crops_${mandi}_${radiusKm}`);
+    return fetchWithCache<CropInfo[]>(`${API_BASE}/api/crops${query}`, `reported_crops_${mandi}_${radiusKm}`);
   }
-  return fetchWithCache<CropInfo[]>(`${API_BASE}/api/crops`, "all_crops");
+  return fetchWithCache<CropInfo[]>(`${API_BASE}/api/crops`, "reported_crops_all");
 }
 
 export async function getDistricts(): Promise<DistrictInfo[]> {
@@ -216,9 +216,12 @@ export async function getMandisFiltered(params?: {
   if (params?.lat !== undefined) searchParams.set("lat", params.lat.toString());
   if (params?.lon !== undefined) searchParams.set("lon", params.lon.toString());
   const qs = searchParams.toString();
+  const cacheKey = params?.crop
+    ? `reported_mandis_by_crop_${qs}`
+    : `mandis_filtered_${qs}`;
   return fetchWithCache<MandiDetailItem[]>(
     `${API_BASE}/api/mandis${qs ? `?${qs}` : ""}`,
-    `mandis_filtered_${qs}`
+    cacheKey
   );
 }
 
