@@ -16,7 +16,9 @@ import {
   TodayPriceResponse,
   PriceComparisonItem,
   WhereToSellSpatialResponse,
-  CoverageSummaryResponse
+  CoverageSummaryResponse,
+  FarmerProfile,
+  AuthResponse
 } from "../types/api";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -280,5 +282,61 @@ export async function postWhereToSellSpatial(params: {
 
 export async function getCoverageSummary(): Promise<CoverageSummaryResponse> {
   return fetchWithCache<CoverageSummaryResponse>(`${API_BASE}/api/coverage`, "coverage_summary");
+}
+
+// ---------------------------------------------------------------------------
+// Farmer Authentication
+// ---------------------------------------------------------------------------
+
+export async function registerFarmer(params: {
+  name: string;
+  phone: string;
+  pin: string;
+  default_mandi?: string;
+  default_crop?: string;
+}): Promise<AuthResponse> {
+  const res = await fetch(`${API_BASE}/api/auth/register`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(params),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.detail || "Registration failed");
+  }
+  return data;
+}
+
+export async function loginFarmer(params: {
+  phone: string;
+  pin: string;
+}): Promise<AuthResponse> {
+  const res = await fetch(`${API_BASE}/api/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(params),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.detail || "Login failed");
+  }
+  return data;
+}
+
+export async function getCurrentFarmer(token: string): Promise<FarmerProfile> {
+  const res = await fetch(`${API_BASE}/api/auth/me`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) {
+    throw new Error("Session expired");
+  }
+  return res.json();
+}
+
+export async function logoutFarmer(token: string): Promise<void> {
+  await fetch(`${API_BASE}/api/auth/logout`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+  }).catch(() => {});
 }
 

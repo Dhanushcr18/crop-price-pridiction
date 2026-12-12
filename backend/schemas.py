@@ -402,4 +402,32 @@ class CoverageSummaryResponse(BaseModel):
     quarantined_mandis: List[str]
 
 
+class FarmerRegisterRequest(BaseModel):
+    name: str
+    phone: str
+    pin: str
+    default_mandi: Optional[str] = None
+    default_crop: Optional[str] = None
+
+
+class FarmerLoginRequest(BaseModel):
+    phone: str
+    pin: str
+
+
+class FarmerProfile(BaseModel):
+    id: int
+    name: str
+    phone: str
+    default_mandi: Optional[str] = None
+    default_crop: Optional[str] = None
+    created_at: str
+
+
+class AuthResponse(BaseModel):
+    token: str
+    farmer: FarmerProfile
+
+
+
 

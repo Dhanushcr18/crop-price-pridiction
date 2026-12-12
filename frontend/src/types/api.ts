@@ -500,4 +500,18 @@ export interface CoverageSummaryResponse {
   quarantined_mandis: string[];
 }
 
+export interface FarmerProfile {
+  id: number;
+  name: string;
+  phone: string;
+  default_mandi?: string | null;
+  default_crop?: string | null;
+  created_at: string;
+}
+
+export interface AuthResponse {
+  token: string;
+  farmer: FarmerProfile;
+}
+
 

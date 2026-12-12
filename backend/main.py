@@ -11,7 +11,7 @@ from typing import Dict, List, Optional
 # Add project root to path
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from fastapi import FastAPI, HTTPException, Request, Response, Query, status
+from fastapi import FastAPI, HTTPException, Header, Request, Response, Query, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
@@ -36,9 +36,19 @@ from backend.schemas import (
     MandiItem,
     TodayPriceResponse,
     WhereToSellSpatialRequest,
-    CoverageSummaryResponse
+    CoverageSummaryResponse,
+    FarmerRegisterRequest,
+    FarmerLoginRequest,
+    FarmerProfile,
+    AuthResponse,
 )
 from backend.models_loader import AdvisorService
+from backend.auth import (
+    register_farmer,
+    login_farmer,
+    get_farmer_by_token,
+    logout_farmer,
+)
 
 # Configure logging
 logging.basicConfig(
@@ -162,7 +172,7 @@ def get_crops(
     mandi: Optional[str] = Query(None, description="Optional mandi filter to return only crops with real price data nearby"),
     radius_km: float = Query(150.0, description="Radius in km for nearby mandi crop availability")
 ):
-    """Returns monitored crops in Karnataka, optionally filtered to crops with real price data at or near a mandi."""
+    """Returns crops with verified real price reports, optionally limited to a mandi."""
     service = AdvisorService.get_instance()
     return service.get_crops(mandi=mandi, radius_km=radius_km)
 
@@ -181,7 +191,7 @@ def get_mandis(
     lat: Optional[float] = Query(None, description="Optional farmer latitude"),
     lon: Optional[float] = Query(None, description="Optional farmer longitude")
 ):
-    """List of all 115 Karnataka mandis with coordinates, APMC tier, last reported date, and road distances."""
+    """Lists Karnataka mandis; an optional crop limits results to markets with verified reports for it."""
     service = AdvisorService.get_instance()
     return service.get_mandis(district=district, crop=crop, lat=lat, lon=lon)
 
@@ -325,6 +335,61 @@ def get_officer_review(
     service = AdvisorService.get_instance()
     return service.get_officer_review_data(district=district, limit=limit)
 
+
+
+# ---------------------------------------------------------------------------
+# Farmer Authentication Endpoints
+# ---------------------------------------------------------------------------
+
+def _extract_bearer_token(authorization: Optional[str]) -> str:
+    if not authorization:
+        return ""
+    parts = authorization.split(" ", 1)
+    if len(parts) == 2 and parts[0].lower() == "bearer":
+        return parts[1].strip()
+    return authorization.strip()
+
+
+@app.post("/api/auth/register", response_model=AuthResponse, tags=["Auth"])
+def post_auth_register(body: FarmerRegisterRequest):
+    """Create a new farmer account with mobile number and PIN."""
+    try:
+        return register_farmer(
+            name=body.name,
+            phone=body.phone,
+            pin=body.pin,
+            default_mandi=body.default_mandi,
+            default_crop=body.default_crop,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+
+@app.post("/api/auth/login", response_model=AuthResponse, tags=["Auth"])
+def post_auth_login(body: FarmerLoginRequest):
+    """Log in an existing farmer account with mobile number and PIN."""
+    try:
+        return login_farmer(phone=body.phone, pin=body.pin)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(e))
+
+
+@app.get("/api/auth/me", response_model=FarmerProfile, tags=["Auth"])
+def get_auth_me(authorization: Optional[str] = Header(None)):
+    """Return the currently authenticated farmer profile."""
+    token = _extract_bearer_token(authorization)
+    farmer = get_farmer_by_token(token)
+    if not farmer:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated.")
+    return farmer
+
+
+@app.post("/api/auth/logout", tags=["Auth"])
+def post_auth_logout(authorization: Optional[str] = Header(None)):
+    """Invalidate the current farmer session token."""
+    token = _extract_bearer_token(authorization)
+    logout_farmer(token)
+    return {"status": "logged_out"}
 
 
 if __name__ == "__main__":

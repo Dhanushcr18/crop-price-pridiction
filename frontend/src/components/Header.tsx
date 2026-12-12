@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import { Language, HealthResponse } from "../types/api";
+import { Language, HealthResponse, FarmerProfile } from "../types/api";
 import { translations } from "../i18n/translations";
 import { LanguageSwitcher } from "./ui/LanguageSwitcher";
 import { AlertBanner } from "./ui/AlertBanner";
 import { OnionIcon } from "./ui/Icons";
+import { logoutFarmer } from "../lib/api";
 
 export interface HeaderProps {
   language: Language;
@@ -21,6 +22,7 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   const t = translations[language];
   const [isOnline, setIsOnline] = useState(true);
+  const [farmer, setFarmer] = useState<FarmerProfile | null>(null);
 
   const isSynthetic = health?.is_synthetic ?? true;
   const isStale = health?.is_stale ?? false;
@@ -29,6 +31,14 @@ export const Header: React.FC<HeaderProps> = ({
   useEffect(() => {
     if (typeof window !== "undefined") {
       setIsOnline(navigator.onLine);
+      const savedFarmer = localStorage.getItem("fsa_farmer");
+      if (savedFarmer) {
+        try {
+          setFarmer(JSON.parse(savedFarmer));
+        } catch {
+          setFarmer(null);
+        }
+      }
       const handleOnline = () => setIsOnline(true);
       const handleOffline = () => setIsOnline(false);
 
@@ -41,6 +51,18 @@ export const Header: React.FC<HeaderProps> = ({
       };
     }
   }, []);
+
+  const handleLogout = async () => {
+    if (typeof window !== "undefined") {
+      const token = localStorage.getItem("fsa_auth_token") || "";
+      localStorage.removeItem("fsa_auth_token");
+      localStorage.removeItem("fsa_farmer");
+      setFarmer(null);
+      if (token) {
+        await logoutFarmer(token);
+      }
+    }
+  };
 
   return (
     <header className="sticky top-0 z-40 bg-white/95 dark:bg-surface-dark/95 backdrop-blur-md border-b border-divider dark:border-divider-dark select-none">
@@ -86,8 +108,39 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </Link>
 
-        {/* Right Controls: Language Switcher & Settings */}
+        {/* Right Controls: Account/Login, Language Switcher & Settings */}
         <div className="flex items-center gap-2 shrink-0">
+          {farmer ? (
+            <div className="flex items-center gap-1.5 bg-primary/10 border border-primary/20 rounded-xl px-2.5 py-1.5">
+              <span className="material-symbols-outlined text-primary text-[18px]">
+                account_circle
+              </span>
+              <span className="text-xs font-extrabold text-primary max-w-[90px] truncate hidden sm:inline">
+                {farmer.name}
+              </span>
+              <button
+                type="button"
+                onClick={handleLogout}
+                title={language === "kn" ? "ಲಾಗ್ ಔಟ್" : language === "hi" ? "लॉग आउट" : "Log out"}
+                className="text-[11px] font-bold text-ink-muted hover:text-red-600 px-1 transition-colors"
+              >
+                {language === "kn" ? "ನಿರ್ಗಮಿಸಿ" : language === "hi" ? "लॉग आउट" : "Logout"}
+              </button>
+            </div>
+          ) : (
+            <Link
+              href="/login"
+              className="h-10 px-3 rounded-xl bg-primary text-white text-xs font-extrabold flex items-center gap-1.5 shadow-touch hover:opacity-95 transition-opacity"
+            >
+              <span className="material-symbols-outlined text-[18px]">
+                person
+              </span>
+              <span className="hidden sm:inline">
+                {language === "kn" ? "ಲಾಗಿನ್" : language === "hi" ? "लॉगिन" : "Login"}
+              </span>
+            </Link>
+          )}
+
           <LanguageSwitcher
             currentLanguage={language}
             onLanguageChange={onLanguageChange}
