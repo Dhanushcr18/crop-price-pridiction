@@ -1,0 +1,10 @@
+{
+  "url": "https://api.data.gov.in/resource/9ef84268-d588-465a-a308-a864a43d0070?api-key=REDACTED",
+  "http_status": 200,
+  "timestamp": "2026-12-13T12:05:12.294977",
+  "state": "Karnataka",
+  "raw_file": "data\\raw\\crawled\\data_gov_in\\2026-12-13\\response_all_karnataka_120512.json",
+  "sha256": "05c08fa01e9777a58f4c5e33083722b3fba4d4e15e1d978866937f32e16a0086",
+  "records_returned": 5,
+  "acquisition_method": "live_http"
+}

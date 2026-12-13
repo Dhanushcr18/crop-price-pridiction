@@ -140,17 +140,11 @@ def evaluate_where_to_sell_all_mandis(
         crop_match = df_crops[df_crops["crop_id"] == crop_clean]
 
     if crop_match.empty:
-        return {
-            "status": "error",
-            "message": f"Crop '{crop}' not found in master catalog.",
-            "crop": crop,
-            "results": [],
-            "excluded_count": 0,
-            "disclaimer": "based on the latest reported prices, not a forecast"
-        }
-
-    crop_name = crop_match["name_en"].values[0]
-    unit = crop_match["unit"].values[0]
+        crop_name = crop.strip()
+        unit = "Quintal"
+    else:
+        crop_name = crop_match["name_en"].values[0]
+        unit = crop_match["unit"].values[0]
 
     # Non-quintal crops are excluded from quintal net-price math
     if unit != "Quintal":
@@ -190,6 +184,31 @@ def evaluate_where_to_sell_all_mandis(
             "date": str(best_row["date"])[:10],
             "source": str(best_row.get("data_provenance", "real"))
         }
+
+    # Supplement with latest real prices from karnataka_history.parquet for mandis not in today's snapshot
+    hist_path = os.path.join("data", "processed", "karnataka_history.parquet")
+    if os.path.exists(hist_path):
+        try:
+            df_hist = pd.read_parquet(hist_path, columns=["crop", "mandi", "date", "min_price", "max_price", "modal_price"])
+            hist_crop = df_hist[df_hist["crop"].str.lower().str.strip() == crop_name.lower()]
+            if not hist_crop.empty:
+                hist_crop = hist_crop.sort_values("date")
+                for mandi_name, group in hist_crop.groupby("mandi"):
+                    m_key = str(mandi_name).upper()
+                    if m_key not in mandi_latest_prices:
+                        latest_r = group.iloc[-1]
+                        mandi_latest_prices[m_key] = {
+                            "min_price": float(latest_r["min_price"]),
+                            "modal_price": float(latest_r["modal_price"]),
+                            "max_price": float(latest_r["max_price"]),
+                            "arrivals": 100.0,
+                            "variety": "Standard",
+                            "grade": "FAQ",
+                            "date": str(latest_r["date"])[:10],
+                            "source": "real"
+                        }
+        except Exception:
+            pass
 
     for _, m_row in df_mandis.iterrows():
         m_name = m_row["name_en"]

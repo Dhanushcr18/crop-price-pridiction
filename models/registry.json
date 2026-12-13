@@ -1,8 +1,78 @@
 {
-  "version": "2.0.0",
-  "last_updated": "2026-11-12",
-  "status": "no_trained_models",
-  "message": "No trained model yet. Real continuous Tier A history is strictly required before model training.",
-  "crops": {},
-  "models": {}
+  "version": "2.1.0",
+  "last_updated": "2026-12-13 13:24:58",
+  "status": "trained",
+  "data_provenance": "real",
+  "dataset": "archive/parquet/2022-2026.parquet (Karnataka) + panel.parquet",
+  "date_range": "2022-01-01 to 2026-11-11",
+  "total_series_rows": 563161,
+  "unique_crops": 223,
+  "unique_mandis": 310,
+  "horizons": [
+    {
+      "horizon": 7,
+      "train_rows": 413799,
+      "test_rows": 85,
+      "mae_naive": 1930.34,
+      "mape_naive": 35.49,
+      "mae_ma": 1473.18,
+      "mape_ma": 29.15,
+      "mae_lgb": 1366.28,
+      "mape_lgb": 28.77,
+      "pinball_loss": 428.09,
+      "coverage_pct": 69.41,
+      "mean_interval_width": 4745.91,
+      "cqr_offset": 44.96
+    },
+    {
+      "horizon": 14,
+      "train_rows": 404316,
+      "test_rows": 83,
+      "mae_naive": 2072.73,
+      "mape_naive": 37.07,
+      "mae_ma": 1493.97,
+      "mape_ma": 31.22,
+      "mae_lgb": 1298.9,
+      "mape_lgb": 29.53,
+      "pinball_loss": 494.14,
+      "coverage_pct": 57.83,
+      "mean_interval_width": 3342.62,
+      "cqr_offset": 70.15
+    },
+    {
+      "horizon": 30,
+      "train_rows": 386783,
+      "test_rows": 46,
+      "mae_naive": 2751.08,
+      "mape_naive": 34.22,
+      "mae_ma": 2105.45,
+      "mape_ma": 31.91,
+      "mae_lgb": 1671.55,
+      "mape_lgb": 32.4,
+      "pinball_loss": 528.88,
+      "coverage_pct": 52.17,
+      "mean_interval_width": 4335.41,
+      "cqr_offset": 111.18
+    }
+  ],
+  "models": {
+    "h7": {
+      "q10": "models/lgb_h7_q10.pkl",
+      "q50": "models/lgb_h7_q50.pkl",
+      "q90": "models/lgb_h7_q90.pkl",
+      "cqr_offset": "models/cqr_offset_h7.pkl"
+    },
+    "h14": {
+      "q10": "models/lgb_h14_q10.pkl",
+      "q50": "models/lgb_h14_q50.pkl",
+      "q90": "models/lgb_h14_q90.pkl",
+      "cqr_offset": "models/cqr_offset_h14.pkl"
+    },
+    "h30": {
+      "q10": "models/lgb_h30_q10.pkl",
+      "q50": "models/lgb_h30_q50.pkl",
+      "q90": "models/lgb_h30_q90.pkl",
+      "cqr_offset": "models/cqr_offset_h30.pkl"
+    }
+  }
 }

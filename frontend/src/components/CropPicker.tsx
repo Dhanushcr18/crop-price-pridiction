@@ -62,7 +62,7 @@ export const CropPicker: React.FC<CropPickerProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Quick Dropdown: All 102 Karnataka Crops */}
+      {/* Quick dropdown of crops with verified price reports */}
       <div className="space-y-1.5">
         <label className="text-xs font-extrabold uppercase tracking-wider text-ink-muted flex items-center justify-between">
           <span>{language === "kn" ? `ಲಭ್ಯವಿರುವ ಬೆಳೆಗಳು (${crops.length})` : language === "hi" ? `उपलब्ध फसलें (${crops.length})` : `Available Crops (${crops.length})`}</span>

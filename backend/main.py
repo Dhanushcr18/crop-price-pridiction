@@ -167,6 +167,13 @@ def get_health():
     return service.get_health_status()
 
 
+@app.post("/api/prices/sync", tags=["Market Data"])
+def post_sync_live_prices():
+    """Fetches latest daily Karnataka mandi prices from data.gov.in and refreshes in-memory data."""
+    service = AdvisorService.get_instance()
+    return service.sync_live_data_gov(fetch_remote=True)
+
+
 @app.get("/api/crops", response_model=List[CropInfo], tags=["Master Data"])
 def get_crops(
     mandi: Optional[str] = Query(None, description="Optional mandi filter to return only crops with real price data nearby"),
@@ -259,7 +266,8 @@ def post_when_to_sell(body: WhenToSellRequest):
         quantity_quintals=body.quantity_quintals,
         storage_type=body.storage_type,
         has_trader_debt=body.has_trader_debt,
-        simulate_credit_comparison=body.simulate_credit_comparison
+        simulate_credit_comparison=body.simulate_credit_comparison,
+        crop=body.crop or "Onion"
     )
 
 

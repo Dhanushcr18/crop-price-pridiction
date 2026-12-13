@@ -105,6 +105,7 @@ class WhenToSellRequest(BaseModel):
     storage_type: str = Field("open", description="'open', 'warehouse', or 'cold_storage'")
     has_trader_debt: bool = Field(False, description="Whether farmer owes a commission agent / trader")
     simulate_credit_comparison: bool = True
+    crop: Optional[str] = Field("Onion", description="Crop name")
 
     @field_validator("storage_type")
     @classmethod

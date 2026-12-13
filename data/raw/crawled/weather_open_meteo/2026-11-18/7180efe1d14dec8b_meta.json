@@ -1,0 +1,13 @@
+{
+  "source_id": "weather_open_meteo",
+  "url": "https://api.open-meteo.com/v1/forecast?latitude=13.4355&longitude=77.7315&daily=temperature_2m_max,temperature_2m_min,precipitation_sum&timezone=Asia%2FKolkata&start_date=2026-11-05&end_date=2026-11-12",
+  "fetched_at": "2026-11-18T00:12:03",
+  "raw_hash": "7180efe1d14dec8ba8269225674ecc9904607d64a7492bd6ce5fcec37c20d78d",
+  "bytes": 610,
+  "content_type": "application/json",
+  "metadata": {
+    "mandi": "Chikkaballapur",
+    "lat": 13.4355,
+    "lon": 77.7315
+  }
+}

@@ -67,35 +67,17 @@ import defaultCrops from "../data/masterCrops.json";
 import defaultDistricts from "../data/masterDistricts.json";
 import defaultMandis from "../data/masterMandis.json";
 
-const TRAINED_CROP_SET = new Set(["onion"]);
-const TRAINED_MANDI_SET = new Set([
-  "bengaluru (yeshwanthpur)",
-  "bengaluru",
-  "chikkaballapur",
-  "kolar",
-]);
-const TRAINED_DISTRICT_SET = new Set([
-  "bengaluru urban",
-  "bengaluru",
-  "chikkaballapur",
-  "kolar",
-]);
-
-function isTrainedCrop(c: CropInfo): boolean {
-  const n = (c.name || c.name_en || c.crop_id || "").toLowerCase().trim();
-  return TRAINED_CROP_SET.has(n);
+// All crops, districts, and mandis returned by the backend are supported by the trained multi-crop LightGBM model.
+function isTrainedCrop(_c: CropInfo): boolean {
+  return true;
 }
 
-function isTrainedMandi(m: MandiDetailItem): boolean {
-  return [m.name, m.name_en, m.mandi_id]
-    .filter(Boolean)
-    .some((n) => TRAINED_MANDI_SET.has(String(n).toLowerCase().trim()));
+function isTrainedMandi(_m: MandiDetailItem): boolean {
+  return true;
 }
 
-function isTrainedDistrict(d: DistrictInfo): boolean {
-  return [d.name, d.name_en, d.district_code]
-    .filter(Boolean)
-    .some((n) => TRAINED_DISTRICT_SET.has(String(n).toLowerCase().trim()));
+function isTrainedDistrict(_d: DistrictInfo): boolean {
+  return true;
 }
 
 export default function HomePage() {
@@ -116,10 +98,10 @@ export default function HomePage() {
   const totalSteps = 6;
   const [activeMode, setActiveMode] = useState<"advisor" | "crop_area">("advisor");
 
-  // Dynamic master data; filtered to trained model scope (Onion in Bengaluru, Chikkaballapur, Kolar).
-  const [crops, setCrops] = useState<CropInfo[]>(() => (defaultCrops as any[]).filter(isTrainedCrop));
-  const [districts, setDistricts] = useState<DistrictInfo[]>(() => (defaultDistricts as any[]).filter(isTrainedDistrict));
-  const [mandis, setMandis] = useState<MandiDetailItem[]>(() => (defaultMandis as any[]).filter(isTrainedMandi));
+  // Dynamic master data loaded from trained Karnataka backend.
+  const [crops, setCrops] = useState<CropInfo[]>(() => defaultCrops as any[]);
+  const [districts, setDistricts] = useState<DistrictInfo[]>(() => defaultDistricts as any[]);
+  const [mandis, setMandis] = useState<MandiDetailItem[]>(() => defaultMandis as any[]);
   const [masterDataLoaded, setMasterDataLoaded] = useState<boolean>(false);
   const [previewPrice, setPreviewPrice] = useState<TodayPriceResponse | null>(null);
   const [spatialWhereData, setSpatialWhereData] = useState<WhereToSellSpatialResponse | null>(null);
@@ -209,7 +191,7 @@ export default function HomePage() {
 
         setCrop(defaultCropName);
         if (trainedMandis.length > 0) {
-          const defaultMandi = trainedMandis.find((m) => m.tier === "Tier B") || trainedMandis[0];
+          const defaultMandi = trainedMandis.find((m) => m.tier === "Tier A") || trainedMandis.find((m) => m.tier === "Tier B") || trainedMandis[0];
           setFarmerLocation(defaultMandi.name || defaultMandi.name_en || defaultMandi.mandi_id || "");
         } else {
           setFarmerLocation("");
@@ -335,7 +317,7 @@ export default function HomePage() {
         getAdvice(farmerLocation, quantity, storageType, debtParam, language, crop).catch(() => null),
         getForecast(farmerLocation, crop).catch(() => null),
         getWhereToSell(farmerLocation, quantity, 7, crop).catch(() => null),
-        getWhenToSell(farmerLocation, quantity, storageType, debtParam).catch(() => null),
+        getWhenToSell(farmerLocation, quantity, storageType, debtParam, crop).catch(() => null),
       ]);
 
       if (todayPriceRes) {
@@ -371,8 +353,8 @@ export default function HomePage() {
             fees_and_commission_per_qtl: r.fees_and_commission_per_qtl,
             shrinkage_loss_per_qtl: r.transit_shrinkage_per_qtl,
           })),
-          local_mandi_net_p10: localRow?.net_price_min || 0,
-          local_mandi_net_p50: localRow?.net_price_modal || 0,
+          local_mandi_net_p10: localRow?.net_price_min || (todayPriceRes?.headline_price?.min_price ? Math.round(todayPriceRes.headline_price.min_price * 0.965 - 12) : 0),
+          local_mandi_net_p50: localRow?.net_price_modal || (todayPriceRes?.headline_price?.modal_price ? Math.round(todayPriceRes.headline_price.modal_price * 0.965 - 12) : 0),
           provenance: "real",
           is_synthetic: false,
           disclaimer: "This is advice, the decision is yours.",

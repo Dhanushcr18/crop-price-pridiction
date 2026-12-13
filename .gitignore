@@ -34,3 +34,8 @@ Thumbs.db
 # Local JDK
 frontend/oracleJdk-27/
 
+# Large raw Kaggle archives (exceeds GitHub repo/file limits)
+archive/
+Agriculture_price_dataset.csv
+*.zip
+

@@ -1,0 +1,13 @@
+{
+  "source_id": "weather_open_meteo",
+  "url": "https://api.open-meteo.com/v1/forecast?latitude=13.0285&longitude=77.545&daily=temperature_2m_max,temperature_2m_min,precipitation_sum&timezone=Asia%2FKolkata&start_date=2026-11-05&end_date=2026-11-12",
+  "fetched_at": "2026-11-18T00:11:36",
+  "raw_hash": "dc76861e25c99b136754950cea0b175d13f1ef61f43829c797b560193ccc5530",
+  "bytes": 613,
+  "content_type": "application/json",
+  "metadata": {
+    "mandi": "Bengaluru (Yeshwanthpur)",
+    "lat": 13.0285,
+    "lon": 77.545
+  }
+}

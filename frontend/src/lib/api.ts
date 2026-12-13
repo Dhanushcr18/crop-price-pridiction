@@ -93,11 +93,12 @@ export async function getWhenToSell(
   farmerLocation: string,
   quantityQuintals: number,
   storageType: string = "open",
-  hasTraderDebt: boolean = false
+  hasTraderDebt: boolean = false,
+  crop: string = "Onion"
 ): Promise<WhenToSellResponse> {
   return fetchWithCache<WhenToSellResponse>(
     `${API_BASE}/api/when-to-sell`,
-    `when_${farmerLocation}_${quantityQuintals}_${storageType}_${hasTraderDebt}`,
+    `when_${farmerLocation}_${quantityQuintals}_${storageType}_${hasTraderDebt}_${crop}`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -107,6 +108,7 @@ export async function getWhenToSell(
         storage_type: storageType,
         has_trader_debt: hasTraderDebt,
         simulate_credit_comparison: true,
+        crop: crop || "Onion",
       }),
     }
   );

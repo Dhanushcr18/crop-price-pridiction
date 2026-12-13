@@ -102,9 +102,30 @@ export const MandiPicker: React.FC<MandiPickerProps> = ({
     });
   }, [mandis, selectedDistrict, searchTerm]);
 
+  const reportingDistricts = useMemo(() => {
+    const activeDistricts = new Set(
+      mandis.map((m) => (m.district || m.district_en || "").toLowerCase())
+    );
+    return districts.filter((d) =>
+      activeDistricts.has((d.name || d.name_en || "").toLowerCase())
+    );
+  }, [districts, mandis]);
+
+  React.useEffect(() => {
+    if (
+      selectedDistrict !== "all" &&
+      !mandis.some(
+        (m) =>
+          (m.district || m.district_en || "").toLowerCase() === selectedDistrict.toLowerCase()
+      )
+    ) {
+      setSelectedDistrict("all");
+    }
+  }, [mandis, selectedDistrict]);
+
   return (
     <div className="space-y-4">
-      {/* Quick Dropdown: All 115 Karnataka Mandis */}
+      {/* Quick dropdown of markets with verified reports for the selected crop */}
       <div className="space-y-1.5">
         <label className="text-xs font-extrabold uppercase tracking-wider text-ink-muted flex items-center justify-between">
           <span>{language === "kn" ? `ಲಭ್ಯವಿರುವ ಮಾರುಕಟ್ಟೆಗಳು (${mandis.length})` : language === "hi" ? `उपलब्ध मंडियां (${mandis.length})` : `Available Markets (${mandis.length} Mandis)`}</span>
@@ -200,11 +221,12 @@ export const MandiPicker: React.FC<MandiPickerProps> = ({
           >
             {t.allCategories} ({mandis.length})
           </button>
-          {districts.map((d) => {
+          {reportingDistricts.map((d) => {
             const distName = d.name || d.name_en || "";
             const isSelected = selectedDistrict.toLowerCase() === distName.toLowerCase();
-            const count = d.mandi_count ?? d.reporting_mandis_count ?? 0;
-            const hasNoData = count === 0;
+            const count = mandis.filter(
+              (m) => (m.district || m.district_en || "").toLowerCase() === distName.toLowerCase()
+            ).length;
             return (
               <button
                 key={distName}
@@ -213,14 +235,12 @@ export const MandiPicker: React.FC<MandiPickerProps> = ({
                 className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5 ${
                   isSelected
                     ? "bg-primary text-white shadow-sm"
-                    : hasNoData
-                    ? "bg-surface-low/50 text-ink-muted/50 border border-divider/30 cursor-not-allowed"
                     : "bg-surface-low dark:bg-surface-low-dark text-ink-muted hover:text-ink border border-divider/60"
                 }`}
               >
                 <span>{language === "kn" ? d.kannada_name || d.name_kn || distName : distName}</span>
                 <span className="text-[10px] opacity-75">
-                  {hasNoData ? t.noMarketData : count}
+                  {count}
                 </span>
               </button>
             );

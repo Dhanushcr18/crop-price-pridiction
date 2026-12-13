@@ -207,12 +207,29 @@ def test_non_quintal_crops_handling():
 # Test 8: Master Data Catalog & Tier Gating
 # ---------------------------------------------------------------------------
 def test_master_data_catalog_and_tier_gating():
-    """Verify master data counts: 102 crops, 31 districts, 115 mandis.
-    Verify Tier A count is 0 and forecasts are strictly gated."""
+    """Verify crop options require real reports, all districts/markets remain available,
+    and forecasts are strictly gated."""
     resp_crops = client.get("/api/crops")
     assert resp_crops.status_code == 200
     crops = resp_crops.json()
-    assert len(crops) == 102
+    service = AdvisorService.get_instance()
+    observed_crops = set()
+    for data in [service.panel_df, service.non_quintal_df]:
+        if data is not None and not data.empty and "crop" in data.columns:
+            clean_rows = data
+            if "mandi" in clean_rows.columns:
+                market_names = clean_rows["mandi"].fillna("").astype(str).str.upper()
+                clean_rows = clean_rows[~market_names.isin(service.fully_quarantined_mandis)]
+            observed_crops.update(
+                clean_rows["crop"].dropna().astype(str).str.strip().str.lower()
+            )
+    expected_crops = {
+        str(row["name_en"]).strip().lower()
+        for row in service.df_crops.to_dict(orient="records")
+        if str(row["name_en"]).strip().lower() in observed_crops
+    }
+    assert crops
+    assert {crop["name_en"].strip().lower() for crop in crops} == expected_crops
 
     resp_districts = client.get("/api/districts")
     assert resp_districts.status_code == 200
@@ -223,6 +240,13 @@ def test_master_data_catalog_and_tier_gating():
     assert resp_mandis.status_code == 200
     mandis = resp_mandis.json()
     assert len(mandis) == 115
+
+    reported_mandis = client.get("/api/mandis?crop=Onion")
+    assert reported_mandis.status_code == 200
+    onion_mandis = reported_mandis.json()
+    assert onion_mandis
+    assert all(mandi["last_reported_date"] for mandi in onion_mandis)
+    assert all(not mandi["all_quarantined"] for mandi in onion_mandis)
 
     # Gated forecast: Tier A is 0, so forecast must return unavailable
     resp_fc = client.get("/api/forecast?mandi=BENGALURU&crop=Onion")
