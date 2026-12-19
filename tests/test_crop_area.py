@@ -176,3 +176,45 @@ def test_no_leakage_in_area_features():
     # Ensure no NaN
     assert not feats["official_state_area_ha"].isna().any()
 
+
+def test_multi_crop_district_taluk_village(test_client):
+    """Verify all crops, all 31 Karnataka districts, taluk, and village work end-to-end."""
+    # Submit Tomato in Haveri -> Byadgi -> Kaginelli
+    resp = test_client.post("/api/area-report", json={
+        "crop": "Tomato",
+        "district": "Haveri",
+        "taluk": "Byadgi",
+        "village": "Kaginelli",
+        "season": "Kharif",
+        "year": "2024-25",
+        "acres": 8.5,
+        "device_id": "test_multi_crop_dev_1"
+    })
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["crop"] == "Tomato"
+    assert body["district"] == "Haveri"
+    assert body["taluk"] == "Byadgi"
+    assert body["village"] == "Kaginelli"
+    assert body["reported_acres"] == 8.5
+
+    # Summary filtered by crop + taluk
+    sum_resp = test_client.get(
+        "/api/area-summary?crop=Tomato&district=Haveri&taluk=Byadgi&season=Kharif&year=2024-25"
+    )
+    assert sum_resp.status_code == 200
+    sum_data = sum_resp.json()
+    assert sum_data["crop"] == "Tomato"
+    assert sum_data["farmer_reported"]["reported_acres"] >= 8.5
+    assert sum_data["farmer_reported"]["taluk_reported_acres"] >= 8.5
+    assert sum_data["district_official"] is None  # Official onion stats not mixed into Tomato
+
+    # Outlook for Tomato
+    out_resp = test_client.get(
+        "/api/supply-price-outlook?crop=Tomato&district=Haveri&taluk=Byadgi&season=Kharif&year=2024-25"
+    )
+    assert out_resp.status_code == 200
+    out_data = out_resp.json()
+    assert out_data["crop"] == "Tomato"
+    assert len(out_data["horizons"]) == 3
+

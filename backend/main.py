@@ -306,7 +306,10 @@ def post_area_report(body: AreaReportRequest):
             season=body.season,
             year=body.year,
             acres=body.acres,
-            device_id=body.device_id
+            device_id=body.device_id,
+            crop=body.crop,
+            taluk=body.taluk,
+            village=body.village,
         )
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))
@@ -316,32 +319,44 @@ def post_area_report(body: AreaReportRequest):
 def get_area_summary(
     district: str = Query("Mysuru", description="Karnataka district name"),
     season: str = Query("Kharif", description="Season e.g. 'Kharif', 'Rabi'"),
-    year: str = Query("2024-25", description="Agricultural year e.g. '2024-25'")
+    year: str = Query("2024-25", description="Agricultural year e.g. '2024-25'"),
+    crop: str = Query("Onion", description="Crop name e.g. 'Onion', 'Tomato'"),
+    taluk: Optional[str] = Query(None, description="Optional taluk name"),
+    village: Optional[str] = Query(None, description="Optional village name"),
 ):
     """Aggregates farmer-reported acreage vs official district, state, and country statistics with coverage ratio."""
     service = AdvisorService.get_instance()
-    return service.get_area_summary(district=district, season=season, year=year)
+    return service.get_area_summary(
+        district=district, season=season, year=year, crop=crop, taluk=taluk, village=village
+    )
 
 
 @app.get("/api/supply-price-outlook", response_model=SupplyPriceOutlookResponse, tags=["Crop Area"])
 def get_supply_price_outlook(
     district: str = Query("Mysuru", description="Karnataka district name"),
     season: str = Query("Kharif", description="Season e.g. 'Kharif', 'Rabi'"),
-    year: str = Query("2024-25", description="Agricultural year e.g. '2024-25'")
+    year: str = Query("2024-25", description="Agricultural year e.g. '2024-25'"),
+    crop: str = Query("Onion", description="Crop name e.g. 'Onion', 'Tomato'"),
+    taluk: Optional[str] = Query(None, description="Optional taluk name"),
+    village: Optional[str] = Query(None, description="Optional village name"),
 ):
     """Provides 30/60/90-day price outlook linked to official supply signals with farmer autonomy notice."""
     service = AdvisorService.get_instance()
-    return service.get_supply_price_outlook(district=district, season=season, year=year)
+    return service.get_supply_price_outlook(
+        district=district, season=season, year=year, crop=crop, taluk=taluk, village=village
+    )
 
 
 @app.get("/api/area-reports/officer-review", tags=["Crop Area"])
 def get_officer_review(
     district: str = Query("Mysuru", description="Karnataka district name"),
-    limit: int = Query(20, description="Max submissions to return")
+    limit: int = Query(20, description="Max submissions to return"),
+    crop: Optional[str] = Query(None, description="Optional crop filter"),
+    taluk: Optional[str] = Query(None, description="Optional taluk filter"),
 ):
     """Returns anonymized device submissions and quality validation flags for FPO officer review."""
     service = AdvisorService.get_instance()
-    return service.get_officer_review_data(district=district, limit=limit)
+    return service.get_officer_review_data(district=district, limit=limit, crop=crop, taluk=taluk)
 
 
 

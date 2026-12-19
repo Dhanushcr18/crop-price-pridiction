@@ -1,0 +1,486 @@
+[
+  {
+    "district_code": "BAG",
+    "name_en": "Bagalakote",
+    "name_kn": "ಬಾಗಲಕೋಟೆ",
+    "name_hi": "बागलकोट",
+    "taluks": [
+      { "name_en": "Bagalakote", "name_kn": "ಬಾಗಲಕೋಟೆ", "name_hi": "बागलकोट", "villages": ["Kaladgi", "Seemikeri", "Shirur", "Rampur", "Bevoor", "Honnakatti", "Murnal"] },
+      { "name_en": "Badami", "name_kn": "ಬಾದಾಮಿ", "name_hi": "बादामी", "villages": ["Kerur", "Guledgudda", "Pattadakal", "Banashankari", "Kulageri", "katageri"] },
+      { "name_en": "Bilagi", "name_kn": "ಬೀಳಗಿ", "name_hi": "बीलगी", "villages": ["Galgali", "Kundargi", "Anagawadi", "Sonna", "Rolli"] },
+      { "name_en": "Hunagund", "name_kn": "ಹುನಗುಂದ", "name_hi": "हुनगुंद", "villages": ["Ilkal", "Aihole", "Kudalasangama", "Amingad", "Karadi", "Kandagal"] },
+      { "name_en": "Jamkhandi", "name_kn": "ಜಮಖಂಡಿ", "name_hi": "जमखंडी", "villages": ["Terdal", "Savalagi", "Hunnur", "Kankanawadi", "Maigur"] },
+      { "name_en": "Mudhol", "name_kn": "ಮುಧೋಳ", "name_hi": "मुधोल", "villages": ["Lokapur", "Mahalingpur", "Shirol", "Mantur", "Uttur"] },
+      { "name_en": "Rabkavi Banhatti", "name_kn": "ರಬಕವಿ ಬನಹಟ್ಟಿ", "name_hi": "रबकवी बनहट्टी", "villages": ["Rabkavi", "Banhatti", "Rampur", "Halingali", "Asangi"] },
+      { "name_en": "Guledgudda", "name_kn": "ಗುಳೇದಗುಡ್ಡ", "name_hi": "गुलेदगुड्डा", "villages": ["Guledgudda", "Kotikal", "Layadgundi", "Parvati", "Togunashi"] },
+      { "name_en": "Ilkal", "name_kn": "ಇಳಕಲ್", "name_hi": "इलकल", "villages": ["Ilkal", "Balkundi", "Gudur", "Chittawadgi", "Nandawadgi"] }
+    ]
+  },
+  {
+    "district_code": "BLR_D",
+    "name_en": "Ballari",
+    "name_kn": "ಬಳ್ಳಾರಿ",
+    "name_hi": "बल्लारी",
+    "taluks": [
+      { "name_en": "Ballari", "name_kn": "ಬಳ್ಳಾರಿ", "name_hi": "बल्लारी", "villages": ["Moka", "Kudithini", "Kolagallu", "Rupanagudi", "Chaganur"] },
+      { "name_en": "Kurugodu", "name_kn": "ಕುರುಗೋಡು", "name_hi": "कुरुगोडु", "villages": ["Kurugodu", "Emmiganur", "Badanahatti", "Gejjenahalli", "Sindigeri"] },
+      { "name_en": "Kampli", "name_kn": "ಕಂಪ್ಲಿ", "name_hi": "कमpli", "villages": ["Kampli", "Devasamudra", "Metri", "Itagi", "Ramasagara"] },
+      { "name_en": "Sandur", "name_kn": "ಸಂಡೂರು", "name_hi": "संडूर", "villages": ["Toranagallu", "Choranuru", "Yeshwantnagar", "Kurekuppa", "Bannihatti"] },
+      { "name_en": "Siruguppa", "name_kn": "ಸಿರುಗುಪ್ಪ", "name_hi": "सिरुगुप्पा", "villages": ["Tekkalakote", "Karur", "Hatcholli", "Desanur", "Nadanga"] }
+    ]
+  },
+  {
+    "district_code": "BEL",
+    "name_en": "Belagavi",
+    "name_kn": "ಬೆಳಗಾವಿ",
+    "name_hi": "बेलगावी",
+    "taluks": [
+      { "name_en": "Belagavi", "name_kn": "ಬೆಳಗಾವಿ", "name_hi": "बेलगावी", "villages": ["Sambra", "Kakati", "Uchagaon", "Yellur", "Bagewadi", "Hirebagewadi"] },
+      { "name_en": "Athani", "name_kn": "ಅಥಣಿ", "name_hi": "अथणी", "villages": ["Kagwad", "Ainapur", "Satti", "Telsang", "Anantpur"] },
+      { "name_en": "Bailhongal", "name_kn": "ಬೈಲಹೊಂಗಲ", "name_hi": "बैलहोंगल", "villages": ["Nesaragi", "Doddawad", "Sampgaon", "Kittur", "Murgod"] },
+      { "name_en": "Chikkodi", "name_kn": "ಚಿಕ್ಕೋಡಿ", "name_hi": "चिक्कोडी", "villages": ["Sadalga", "Examba", "Ankali", "Kerur", "Bhoj"] },
+      { "name_en": "Gokak", "name_kn": "ಗೋಕಾಕ್", "name_hi": "गोकक", "villages": ["Arabhavi", "Kalloli", "Konnur", "Mudalagi", "Ghataprabha"] },
+      { "name_en": "Hukkeri", "name_kn": "ಹುಕ್ಕೇರಿ", "name_hi": "हुक्केरी", "villages": ["Sankeshwar", "Yamakanmardi", "Pachapur", "Hattargi", "Bagewadi"] },
+      { "name_en": "Khanapur", "name_kn": "ಖಾನಾಪುರ", "name_hi": "खानापुर", "villages": ["Londa", "Nandgad", "Bidi", "Gunji", "Jamboti"] },
+      { "name_en": "Nippani", "name_kn": "ನಿಪ್ಪಾಣಿ", "name_hi": "निप्पाणी", "villages": ["Nippani", "Soundalga", "Kognoli", "Benadi", "Borgaon"] },
+      { "name_en": "Raibag", "name_kn": "ರಾಯಬಾಗ", "name_hi": "रायबाग", "villages": ["Kudachi", "Harugeri", "Chinchali", "Bhendwad", "Mekhali"] },
+      { "name_en": "Ramdurg", "name_kn": "ರಾಮದುರ್ಗ", "name_hi": "रामदुर्ग", "villages": ["Katkol", "Sureban", "Halgatti", "Torgal", "Chandargi"] },
+      { "name_en": "Saundatti", "name_kn": "ಸವದತ್ತಿ", "name_hi": "सौंदत्ती", "villages": ["Yellamma", "Manoli", "Yaragatti", "Munavalli", "Hooli"] },
+      { "name_en": "Kagwad", "name_kn": "ಕಾಗವಾಡ", "name_hi": "कागवाड़", "villages": ["Kagwad", "Ugar", "Shirguppi", "Mangasuli", "Jugul"] },
+      { "name_en": "Kittur", "name_kn": "ಕಿತ್ತೂರು", "name_hi": "किट्टूर", "villages": ["Kittur", "Degaon", "MK Hubli", "Tigadolli", "Bidi"] },
+      { "name_en": "Mudalagi", "name_kn": "ಮೂಡಲಗಿ", "name_hi": "मुदलगी", "villages": ["Mudalagi", "Naganur", "Kalloli", "Tukkanatti", "Kulgod"] },
+      { "name_en": "Yaragatti", "name_kn": "ಯರಗಟ್ಟಿ", "name_hi": "यरगट्टी", "villages": ["Yaragatti", "Sattigeri", "Chachadi", "Kagadal", "Itagi"] }
+    ]
+  },
+  {
+    "district_code": "BLR_R",
+    "name_en": "Bengaluru Rural",
+    "name_kn": "ಬೆಂಗಳೂರು ಗ್ರಾಮಾಂತರ",
+    "name_hi": "बेंगलुरु ग्रामीण",
+    "taluks": [
+      { "name_en": "Devanahalli", "name_kn": "ದೇವನಹಳ್ಳಿ", "name_hi": "देवनहल्ली", "villages": ["Vijayapura", "Kundana", "Channarayapatna", "Avathi", "Budigere"] },
+      { "name_en": "Doddaballapura", "name_kn": "ದೊಡ್ಡಬಳ್ಳಾಪುರ", "name_hi": "दोड्डाबल्लापुरा", "villages": ["Tubagere", "Doddabelavangala", "Sasalu", "Madhure", "Melekote"] },
+      { "name_en": "Hosakote", "name_kn": "ಹೊಸಕೋಟೆ", "name_hi": "होसकोटे", "villages": ["Nandagudi", "Sulibele", "Jadigenahalli", "Anugondanahalli", "Lakkur"] },
+      { "name_en": "Nelamangala", "name_kn": "ನೆಲಮಂಗಲ", "name_hi": "नेलमंगला", "villages": ["Thyagadahalli", "Thyamagondlu", "Sompura", "Dabaspete", "Arasinakunte"] }
+    ]
+  },
+  {
+    "district_code": "BLR_U",
+    "name_en": "Bengaluru Urban",
+    "name_kn": "ಬೆಂಗಳೂರು ನಗರ",
+    "name_hi": "बेंगलुरु शहरी",
+    "taluks": [
+      { "name_en": "Bengaluru North", "name_kn": "ಬೆಂಗಳೂರು ಉತ್ತರ", "name_hi": "बेंगलुरु उत्तर", "villages": ["Hesaraghatta", "Yelahanka", "Jala", "Dasanapura", "Chikkabanavara"] },
+      { "name_en": "Bengaluru South", "name_kn": "ಬೆಂಗಳೂರು ದಕ್ಷಿಣ", "name_hi": "बेंगलुरु दक्षिण", "villages": ["Kengeri", "Tavarekere", "Uttarahalli", "Begur", "Kaggalipura"] },
+      { "name_en": "Bengaluru East", "name_kn": "ಬೆಂಗಳೂರು ಪೂರ್ವ", "name_hi": "बेंगलुरु पूर्व", "villages": ["Varthur", "Bidarahalli", "Krishnarajapura", "Mahadevapura", "Mandur"] },
+      { "name_en": "Anekal", "name_kn": "ಆನೇಕಲ್", "name_hi": "अनेकल", "villages": ["Attibele", "Jigani", "Sarjapura", "Kasaba", "Bannerghatta"] },
+      { "name_en": "Yelahanka", "name_kn": "ಯಲಹಂಕ", "name_hi": "यलहंका", "villages": ["Singanayakanahalli", "Hunasamaranahalli", "Rajanukunte", "Bagalur", "Chikkajala"] }
+    ]
+  },
+  {
+    "district_code": "BID",
+    "name_en": "Bidar",
+    "name_kn": "ಬೀದರ್",
+    "name_hi": "बीदर",
+    "taluks": [
+      { "name_en": "Bidar", "name_kn": "ಬೀದರ್", "name_hi": "बीदर", "villages": ["Janwada", "Kamthana", "Mannalli", "Bagdal", "Chitta"] },
+      { "name_en": "Aurad", "name_kn": "ಔರಾದ್", "name_hi": "औरद", "villages": ["Santpur", "Chintaki", "Kushnoor", "Thana", "Ekamba"] },
+      { "name_en": "Basavakalyan", "name_kn": "ಬಸವಕಲ್ಯಾಣ", "name_hi": "बसवकलयाण", "villages": ["Matala", "Mudbi", "Kohinoor", "Rajeshwar", "Hulsoor"] },
+      { "name_en": "Bhalki", "name_kn": "ಭಾಲ್ಕಿ", "name_hi": "भालकी", "villages": ["Khatak Chincholi", "Nittur", "Saigaon", "Lakhangaon", "Halbarga"] },
+      { "name_en": "Humnabad", "name_kn": "ಹುಮ್ನಾಬಾದ್", "name_hi": "हुमनाबाद", "villages": ["Hallikhed", "Dubalgundi", "Mannaekhelli", "Ghatboral", "Chitgoppa"] },
+      { "name_en": "Chitgoppa", "name_kn": "ಚಿಟಗುಪ್ಪ", "name_hi": "चिटगुप्पा", "villages": ["Chitgoppa", "Nirna", "Changlera", "Bemalkheda", "Udbal"] },
+      { "name_en": "Hulsoor", "name_kn": "ಹುಲಸೂರು", "name_hi": "हुलसूर", "villages": ["Hulsoor", "Gorta", "Mirzapur", "Devanala", "Kesar Jawalga"] },
+      { "name_en": "Kamalnagar", "name_kn": "ಕಮಲನಗರ", "name_hi": "कमलनगर", "villages": ["Kamalnagar", "Dabka", "Holasamudra", "Torna", "Mudhol"] }
+    ]
+  },
+  {
+    "district_code": "CMR",
+    "name_en": "Chamarajanagar",
+    "name_kn": "ಚಾಮರಾಜನಗರ",
+    "name_hi": "चामराजनगर",
+    "taluks": [
+      { "name_en": "Chamarajanagar", "name_kn": "ಚಾಮರಾಜನಗರ", "name_hi": "चामराजनगर", "villages": ["Santhemarahalli", "Harave", "Chandakavadi", "Kuderu", "Haradanahalli"] },
+      { "name_en": "Gundlupet", "name_kn": "ಗುಂಡ್ಲುಪೇಟೆ", "name_hi": "गुंडलुपेट", "villages": ["Begur", "Terakanambi", "Hangala", "Baragi", "Maddur"] },
+      { "name_en": "Kollegal", "name_kn": "ಕೊಳ್ಳೇಗಾಲ", "name_hi": "कोल्लेगल", "villages": ["Palya", "Kamagere", "Mudigunda", "Sathyagala", "Lokkanahalli"] },
+      { "name_en": "Yelandur", "name_kn": "ಯಳಂದೂರು", "name_hi": "यलंदूर", "villages": ["Agara", "Mamballi", "Bilikere", "Gumballi", "Yaragamballi"] },
+      { "name_en": "Hanur", "name_kn": "ಹನೂರು", "name_hi": "हनूर", "villages": ["Hanur", "Cowdalli", "Ramapura", "P.G. Palya", "Martalli"] }
+    ]
+  },
+  {
+    "district_code": "CKB",
+    "name_en": "Chikkaballapura",
+    "name_kn": "ಚಿಕ್ಕಬಳ್ಳಾಪುರ",
+    "name_hi": "चिक्कबल्लापुरा",
+    "taluks": [
+      { "name_en": "Chikkaballapura", "name_kn": "ಚಿಕ್ಕಬಳ್ಳಾಪುರ", "name_hi": "चिक्कबल्लापुरा", "villages": ["Nandi", "Mandikal", "Peresandra", "Dibbur", "Muddenahalli"] },
+      { "name_en": "Bagepalli", "name_kn": "ಬಾಗೇಪಲ್ಲಿ", "name_hi": "बागेपल्ली", "villages": ["Chelur", "Gulur", "Pathapalya", "Mittaemari", "Yellampalli"] },
+      { "name_en": "Chintamani", "name_kn": "ಚಿಂತಾಮಣಿ", "name_hi": "चिंतामणि", "villages": ["Kaiwara", "Murugamalla", "Chilakalanerpu", "Munganahalli", "Ambajidurga"] },
+      { "name_en": "Gauribidanur", "name_kn": "ಗೌರಿಬಿದನೂರು", "name_hi": "गौरीबिदनूर", "villages": ["Hosur", "Manchenahalli", "Thondebhavi", "D. Palya", "Nagaragere"] },
+      { "name_en": "Gudibanda", "name_kn": "ಗುಡಿಬಂಡೆ", "name_hi": "गुडिबंडा", "villages": ["Somenahalli", "Beechaganahalli", "Ullodu", "Hampasandra", "Tirumani"] },
+      { "name_en": "Shidlaghatta", "name_kn": "ಶಿಡ್ಲಘಟ್ಟ", "name_hi": "शिडलघट्टा", "villages": ["Melur", "Jangamakote", "Sadali", "Bashattahalli", "Dibburahalli"] },
+      { "name_en": "Chelur", "name_kn": "ಚೇಳೂರು", "name_hi": "चेलूर", "villages": ["Chelur", "Chakavelu", "Puligal", "Nallagutlapalli", "Rasacheruvu"] },
+      { "name_en": "Manchenahalli", "name_kn": "ಮಂಚೇನಹಳ್ಳಿ", "name_hi": "मंचेनहल्ली", "villages": ["Manchenahalli", "Jarabandahalli", "Hampasandra", "Thondebhavi", "Gundlahalli"] }
+    ]
+  },
+  {
+    "district_code": "CKM",
+    "name_en": "Chikkamagaluru",
+    "name_kn": "ಚಿಕ್ಕಮಗಳೂರು",
+    "name_hi": "चिक्कमगलुरु",
+    "taluks": [
+      { "name_en": "Chikkamagaluru", "name_kn": "ಚಿಕ್ಕಮಗಳೂರು", "name_hi": "चिक्कमगलुरु", "villages": ["Aldur", "Mallandur", "Vastare", "Ambale", "Lakya"] },
+      { "name_en": "Kadur", "name_kn": "ಕಡೂರು", "name_hi": "कडूर", "villages": ["Birur", "Sakharayapatna", "Yagati", "Panchanahalli", "Singatagere"] },
+      { "name_en": "Koppa", "name_kn": "ಕೊಪ್ಪ", "name_hi": "कोप्पा", "villages": ["Hariharapura", "Jayapura", "Megunda", "Balehonnur", "Kigga"] },
+      { "name_en": "Mudigere", "name_kn": "ಮೂಡಿಗೆರೆ", "name_hi": "मुडिगेरे", "villages": ["Gonibeedu", "Banakal", "Kalasa", "Kottigehara", "Daradahalli"] },
+      { "name_en": "Narasimharajapura", "name_kn": "ನರಸಿಂಹರಾಜಪುರ", "name_hi": "नरसिंहराजपुरा", "villages": ["Balehonnur", "Magundi", "Muthinakoppa", "Bhandigadi", "Shetthikoppa"] },
+      { "name_en": "Sringeri", "name_kn": "ಶೃಂಗೇರಿ", "name_hi": "शृंगेरी", "villages": ["Kigga", "Nemmar", "Addagadde", "Menase", "Begar"] },
+      { "name_en": "Tarikere", "name_kn": "ತರೀಕೆರೆ", "name_hi": "तरीकेरे", "villages": ["Lakkavalli", "Lingadahalli", "Shivani", "Amruthapura", "Ajjampura"] },
+      { "name_en": "Ajjampura", "name_kn": "ಅಜ್ಜಂಪುರ", "name_hi": "अज्जमपुरा", "villages": ["Ajjampura", "Shivani", "Bukkambudhi", "Sollapura", "Gadigeshwara"] },
+      { "name_en": "Kalasa", "name_kn": "ಕಳಸ", "name_hi": "कलसा", "villages": ["Kalasa", "Horanadu", "Samse", "Marasanige", "Balur"] }
+    ]
+  },
+  {
+    "district_code": "CHT",
+    "name_en": "Chitradurga",
+    "name_kn": "ಚಿತ್ರದುರ್ಗ",
+    "name_hi": "चित्रदुर्ग",
+    "taluks": [
+      { "name_en": "Chitradurga", "name_kn": "ಚಿತ್ರದುರ್ಗ", "name_hi": "चित्रदुर्ग", "villages": ["Bharamasagara", "Turuvanur", "Hireguntanur", "Sirigere", "Medehalli"] },
+      { "name_en": "Challakere", "name_kn": "ಚಳ್ಳಕೆರೆ", "name_hi": "चल्लकेरे", "villages": ["Nayakanahatti", "Parashurampura", "Thalak", "Sanikere", "Doddaullarthi"] },
+      { "name_en": "Hiriyur", "name_kn": "ಹಿರಿಯೂರು", "name_hi": "हिरियूर", "villages": ["Aymangala", "Dharmapura", "Javanagondanahalli", "Imangala", "Marikanive"] },
+      { "name_en": "Holalkere", "name_kn": "ಹೊಳಲ್ಕೆರೆ", "name_hi": "होललकेरे", "villages": ["Ramagiri", "Chikkajajur", "B. Durga", "Talya", "Malladihalli"] },
+      { "name_en": "Hosadurga", "name_kn": "ಹೊಸದುರ್ಗ", "name_hi": "होसदुर्गा", "villages": ["Srirampura", "Mathodu", "Madadakere", "Bagur", "Kellodu"] },
+      { "name_en": "Molakalmuru", "name_kn": "ಮೊಳಕಾಲ್ಮೂರು", "name_hi": "मोलकालमुरु", "villages": ["Devasamudra", "Rampura", "Kondasandra", "Hangal", "Rayapura"] }
+    ]
+  },
+  {
+    "district_code": "DK",
+    "name_en": "Dakshina Kannada",
+    "name_kn": "ದಕ್ಷಿಣ ಕನ್ನಡ",
+    "name_hi": "दक्षिण कन्नड़",
+    "taluks": [
+      { "name_en": "Mangaluru", "name_kn": "ಮಂಗಳೂರು", "name_hi": "मंगलुरु", "villages": ["Surathkal", "Mulki", "Bajpe", "Gurupura", "Ullal"] },
+      { "name_en": "Bantwal", "name_kn": "ಬಂಟ್ವಾಳ", "name_hi": "बंटवाल", "villages": ["Vittal", "BC Road", "Kalladka", "Panemangalore", "Siddakatte"] },
+      { "name_en": "Belthangady", "name_kn": "ಬೆಳ್ತಂಗಡಿ", "name_hi": "बेलथांगडी", "villages": ["Ujire", "Dharmasthala", "Guruvayanakere", "Venoor", "Kokkad"] },
+      { "name_en": "Puttur", "name_kn": "ಪುತ್ತೂರು", "name_hi": "पुत्तूर", "villages": ["Uppinangady", "Kabaka", "Nellyady", "Darbe", "Kumbra"] },
+      { "name_en": "Sullia", "name_kn": "ಸುಳ್ಯ", "name_hi": "सुल्लिया", "villages": ["Bellare", "Subrahmanya", "Guthigar", "Jalsur", "Panja"] },
+      { "name_en": "Moodabidri", "name_kn": "ಮೂಡುಬಿದಿರೆ", "name_hi": "मूडाबिद्री", "villages": ["Moodabidri", "Belvai", "Puthige", "Paladka", "Shirthady"] },
+      { "name_en": "Kadaba", "name_kn": "ಕಡಬ", "name_hi": "कडबा", "villages": ["Kadaba", "Mardhala", "Nellyady", "Koilaa", "Alankaru"] },
+      { "name_en": "Mulki", "name_kn": "ಮುಲ್ಕಿ", "name_hi": "मुल्की", "villages": ["Mulki", "Kinnigoli", "Haleyangadi", "Karnad", "Bappanadu"] },
+      { "name_en": "Ullal", "name_kn": "ಉಳ್ಳಾಲ", "name_hi": "उल्लाल", "villages": ["Ullal", "Thokkottu", "Kotekar", "Mudipu", "Konaje"] }
+    ]
+  },
+  {
+    "district_code": "DAV",
+    "name_en": "Davanagere",
+    "name_kn": "ದಾವಣಗೆರೆ",
+    "name_hi": "दावणगेरे",
+    "taluks": [
+      { "name_en": "Davanagere", "name_kn": "ದಾವಣಗೆರೆ", "name_hi": "दावणगेरे", "villages": ["Mayakonda", "Anagodu", "Hadadi", "Tolahunse", "Lokikere"] },
+      { "name_en": "Channagiri", "name_kn": "ಚನ್ನಗಿರಿ", "name_hi": "चन्नागिरी", "villages": ["Santhebennur", "Basavapatna", "Ubrani", "Devarahalli", "Nallur"] },
+      { "name_en": "Harihara", "name_kn": "ಹರಿಹರ", "name_hi": "हरिहर", "villages": ["Malebennur", "Kondajji", "Rajana Halli", "Belludi", "Bhanuvalli"] },
+      { "name_en": "Honnali", "name_kn": "ಹೊನ್ನಾಳಿ", "name_hi": "होन्नाली", "villages": ["Sasvehalli", "Belaguthi", "Kundur", "Govinakovi", "Chilur"] },
+      { "name_en": "Jagalur", "name_kn": "ಜಗಳೂರು", "name_hi": "जगलूर", "villages": ["Bilichodu", "Sokke", "Donnehalli", "Mustur", "Bistuvalli"] },
+      { "name_en": "Nyamathi", "name_kn": "ನ್ಯಾಮತಿ", "name_hi": "न्यामती", "villages": ["Nyamathi", "Suranahalli", "Belagutti", "Chinnikatte", "Jeenehally"] }
+    ]
+  },
+  {
+    "district_code": "DWR",
+    "name_en": "Dharwad",
+    "name_kn": "ಧಾರವಾಡ",
+    "name_hi": "धारवाड़",
+    "taluks": [
+      { "name_en": "Dharwad", "name_kn": "ಧಾರವಾಡ", "name_hi": "धारवाड़", "villages": ["Garag", "Uppin Betageri", "Hebballi", "Narendra", "Amminbhavi"] },
+      { "name_en": "Hubballi", "name_kn": "ಹುಬ್ಬಳ್ಳಿ", "name_hi": "हुब्बल्ली", "villages": ["Unkal", "Bengeri", "Gokul", "Byahatti", "Chabbi"] },
+      { "name_en": "Kalghatgi", "name_kn": "ಕಲಘಟಗಿ", "name_hi": "कलघाटगी", "villages": ["Tadas", "Dummavad", "Mishrikoti", "Tabakadhonnihalli", "Bammigatti"] },
+      { "name_en": "Kundgol", "name_kn": "ಕುಂದಗೋಳ", "name_hi": "कुंदगोल", "villages": ["Saunshi", "Gudgeri", "Yarinarayanpur", "Kamadolli", "Chikkagunjal"] },
+      { "name_en": "Navalgund", "name_kn": "ನವಲಗುಂದ", "name_hi": "नवलगुंद", "villages": ["Morab", "Shelavadi", "Arekurahatti", "Gudisagar", "Yamanur"] },
+      { "name_en": "Alnavar", "name_kn": "ಅಳ್ನಾವರ", "name_hi": "अलनावर", "villages": ["Alnavar", "Kambarganvi", "Kadabagatti", "Hulikeri", "Mavinkoppa"] },
+      { "name_en": "Annigeri", "name_kn": "ಅಣ್ಣಿಗೇರಿ", "name_hi": "अण्णीगेरी", "villages": ["Annigeri", "Bhadrapur", "Halkusugal", "Nulvi", "Saswihalli"] }
+    ]
+  },
+  {
+    "district_code": "GAD",
+    "name_en": "Gadag",
+    "name_kn": "ಗದಗ",
+    "name_hi": "गदग",
+    "taluks": [
+      { "name_en": "Gadag", "name_kn": "ಗದಗ", "name_hi": "गदग", "villages": ["Lakkundi", "Mulgund", "Binkadakatti", "Hulkoti", "Dambal"] },
+      { "name_en": "Mundargi", "name_kn": "ಮುಂಡರಗಿ", "name_hi": "मुंडरगी", "villages": ["Dambal", "Hammigi", "Kakkur", "Korlahalli", "Shingatalur"] },
+      { "name_en": "Nargund", "name_kn": "ನರಗುಂದ", "name_hi": "नरगुंद", "villages": ["Konnanur", "Shirol", "Kurlageri", "Chikkanargund", "Hirekoppa"] },
+      { "name_en": "Ron", "name_kn": "ರೋಣ", "name_hi": "रोण", "villages": ["Hole Alur", "Sudi", "Naregal", "Abtigeri", "Belavanaki"] },
+      { "name_en": "Shirahatti", "name_kn": "ಶಿರಹಟ್ಟಿ", "name_hi": "शिरहट्टी", "villages": ["Bellatti", "Magadi", "Hebbal", "Bannikoppa", "Chabbi"] },
+      { "name_en": "Gajendragad", "name_kn": "ಗಜೇಂದ್ರಗಡ", "name_hi": "गजेंद्रगड", "villages": ["Gajendragad", "Rajur", "Kuntoji", "Kallakaleshwara", "Unachageri"] },
+      { "name_en": "Lakshmeshwar", "name_kn": "ಲಕ್ಷ್ಮೇಶ್ವರ", "name_hi": "लक्ष्मेश्वर", "villages": ["Lakshmeshwar", "Gudgeri", "Suranagi", "Adrahalli", "Shigli"] }
+    ]
+  },
+  {
+    "district_code": "HAS",
+    "name_en": "Hassan",
+    "name_kn": "ಹಾಸನ",
+    "name_hi": "हासन",
+    "taluks": [
+      { "name_en": "Hassan", "name_kn": "ಹಾಸನ", "name_hi": "हासन", "villages": ["Salagame", "Dudda", "Kattaya", "Shanthigrama", "Mosalehosahalli"] },
+      { "name_en": "Alur", "name_kn": "ಆಲೂರು", "name_hi": "आलूर", "villages": ["Kunduru", "Palya", "K. Hosakote", "Byrapura", "Magge"] },
+      { "name_en": "Arakalagudu", "name_kn": "ಅರಕಲಗೂಡು", "name_hi": "अरकलगुडु", "villages": ["Konanur", "Ramanathapura", "Mallipatna", "Doddamagge", "Rudrapatna"] },
+      { "name_en": "Arsikere", "name_kn": "ಅರಸೀಕೆರೆ", "name_hi": "अरसीकेरे", "villages": ["Banavara", "Javagal", "Gandasi", "Kanakatte", "Haralahalli"] },
+      { "name_en": "Belur", "name_kn": "ಬೇಲೂರು", "name_hi": "बेलूर", "villages": ["Halebeedu", "Bikkodu", "Madihalli", "Arehalli", "Gendehalli"] },
+      { "name_en": "Channarayapatna", "name_kn": "ಚನ್ನರಾಯಪಟ್ಟಣ", "name_hi": "चन्नरायपट्टणा", "villages": ["Shravanabelagola", "Nuggehalli", "Bagur", "Hirisave", "Dandiganahalli"] },
+      { "name_en": "Holenarasipura", "name_kn": "ಹೊಳೆನರಸೀಪುರ", "name_hi": "होलेनरसीपुरा", "villages": ["Halekote", "Hallimysore", "Doddakadanur", "Chakenahalli", "Mavinkere"] },
+      { "name_en": "Sakleshpura", "name_kn": "ಸಕಲೇಶಪುರ", "name_hi": "सकलेशपुरा", "villages": ["Belagodu", "Yeslur", "Hanbal", "Hethur", "Ballupet"] }
+    ]
+  },
+  {
+    "district_code": "HAV",
+    "name_en": "Haveri",
+    "name_kn": "ಹಾವೇರಿ",
+    "name_hi": "हावेरी",
+    "taluks": [
+      { "name_en": "Haveri", "name_kn": "ಹಾವೇರಿ", "name_hi": "हावेरी", "villages": ["Guttal", "Karjagi", "Devihosur", "Hosaritti", "Agadi"] },
+      { "name_en": "Byadgi", "name_kn": "ಬ್ಯಾಡಗಿ", "name_hi": "ब्याडगी", "villages": ["Kaginelli", "Motenahalli", "Chikkabasur", "Hediggonda", "Tadas"] },
+      { "name_en": "Hangal", "name_kn": "ಹಾನಗಲ್", "name_hi": "हानगल", "villages": ["Akki Alur", "Adur", "Bommanahalli", "Tilavalli", "Aladakatti"] },
+      { "name_en": "Hirekerur", "name_kn": "ಹಿರೇಕೆರೂರು", "name_hi": "हिरेकेरूर", "villages": ["Hansabhavi", "Chikkerur", "Masur", "Kod", "Kachavi"] },
+      { "name_en": "Ranebennur", "name_kn": "ರಾಣೇಬೆನ್ನೂರು", "name_hi": "राणेबेन्नूर", "villages": ["Halageri", "Kuppelur", "Medleri", "Tumminakatti", "Itagi"] },
+      { "name_en": "Savanur", "name_kn": "ಸವಣೂರು", "name_hi": "सवणूर", "villages": ["Hattimattur", "Karadgi", "Yalavigi", "Tondur", "Kundur"] },
+      { "name_en": "Shiggaon", "name_kn": "ಶಿಗ್ಗಾಂವ", "name_hi": "शिग्गाँव", "villages": ["Bankapura", "Tadas", "Hulgur", "Dundshi", "Gotagodi"] },
+      { "name_en": "Rattihalli", "name_kn": "ರಟ್ಟಿಹಳ್ಳಿ", "name_hi": "रट्टीहल्ली", "villages": ["Rattihalli", "Masur", "Hiremorab", "Kudapali", "Kunchur"] }
+    ]
+  },
+  {
+    "district_code": "KLB",
+    "name_en": "Kalaburagi",
+    "name_kn": "ಕಲಬುರಗಿ",
+    "name_hi": "कलबुर्गी",
+    "taluks": [
+      { "name_en": "Kalaburagi", "name_kn": "ಕಲಬುರಗಿ", "name_hi": "कलबुर्गी", "villages": ["Farhatabad", "Kamalapur", "Mahagaon", "Pattan", "Kapanoor"] },
+      { "name_en": "Afzalpur", "name_kn": "ಅಫಜಲಪುರ", "name_hi": "अफजलपुर", "villages": ["Deval Ganagapur", "Karajagi", "Atnoor", "Gobbur", "Mannur"] },
+      { "name_en": "Aland", "name_kn": "ಆಳಂದ", "name_hi": "आलंद", "villages": ["Khajuri", "Madana Hipparga", "Nimbarga", "Narona", "Sarsamba"] },
+      { "name_en": "Chincholi", "name_kn": "ಚಿಂಚೋಳಿ", "name_hi": "चिंचोली", "villages": ["Sulepeth", "Kodli", "Ratkal", "Ainolli", "Miriyan"] },
+      { "name_en": "Chittapur", "name_kn": "ಚಿತ್ತಾಪುರ", "name_hi": "चित्तापुर", "villages": ["Wadi", "Shahabad", "Kalagi", "Gundgurthi", "Nalwar"] },
+      { "name_en": "Jevargi", "name_kn": "ಜೇವರ್ಗಿ", "name_hi": "जेवरगी", "villages": ["Yedrami", "Nelogi", "Andola", "Ijeri", "Kolkur"] },
+      { "name_en": "Sedam", "name_kn": "ಸೇಡಂ", "name_hi": "सेडम", "villages": ["Malkhed", "Kodla", "Mudhol", "Adki", "Kurkunta"] },
+      { "name_en": "Kalagi", "name_kn": "ಕಾಳಗಿ", "name_hi": "कालगी", "villages": ["Kalagi", "Gotur", "Rajapur", "Tengli", "Kandgol"] },
+      { "name_en": "Kamalapur", "name_kn": "ಕಮಲಾಪುರ", "name_hi": "कमलापुर", "villages": ["Kamalapur", "Mahagaon", "Kinni Sadak", "Belkota", "Margutti"] },
+      { "name_en": "Shahabad", "name_kn": "ಶಹಾಬಾದ್", "name_hi": "शहाबाद", "villages": ["Shahabad", "Bhankur", "Maratur", "Honagunta", "Toranalli"] },
+      { "name_en": "Yedrami", "name_kn": "ಯಡ್ರಾಮಿ", "name_hi": "यड्रामी", "villages": ["Yedrami", "Ijeri", "Mallabad", "Kallur", "Arankal"] }
+    ]
+  },
+  {
+    "district_code": "KOD",
+    "name_en": "Kodagu",
+    "name_kn": "ಕೊಡಗು",
+    "name_hi": "कोडगु",
+    "taluks": [
+      { "name_en": "Madikeri", "name_kn": "ಮಡಿಕೇರಿ", "name_hi": "मडिकेरी", "villages": ["Bhagamandala", "Napoklu", "Sampaje", "Murnad", "Chettalli"] },
+      { "name_en": "Somwarpet", "name_kn": "ಸೋಮವಾರಪೇಟೆ", "name_hi": "सोमवारपेट", "villages": ["Shanivarasanthe", "Kodlipet", "Suntikoppa", "Kushalnagar", "Shanthalli"] },
+      { "name_en": "Virajpet", "name_kn": "ವಿರಾಜಪೇಟೆ", "name_hi": "विराजपेट", "villages": ["Gonikoppal", "Ponnampet", "Siddapura", "Ammatti", "Balele"] },
+      { "name_en": "Kushalnagar", "name_kn": "ಕುಶಾಲನಗರ", "name_hi": "कुशालनगरा", "villages": ["Kushalnagar", "Guddehosur", "Suntikoppa", "Nanjarayapatna", "Hebbale"] },
+      { "name_en": "Ponnampet", "name_kn": "ಪೊನ್ನಂಪೇಟೆ", "name_hi": "पोन्नमपेट", "villages": ["Ponnampet", "Hudikeri", "Srimangala", "Kutta", "Balele"] }
+    ]
+  },
+  {
+    "district_code": "KOL",
+    "name_en": "Kolar",
+    "name_kn": "ಕೋಲಾರ",
+    "name_hi": "कोलार",
+    "taluks": [
+      { "name_en": "Kolar", "name_kn": "ಕೋಲಾರ", "name_hi": "कोलार", "villages": ["Vemagal", "Sugatur", "Holur", "Huthur", "Narasapura"] },
+      { "name_en": "Bangarpet", "name_kn": "ಬಂಗಾರಪೇಟೆ", "name_hi": "बंगारपेट", "villages": ["Budikote", "Kamansamudram", "Bethamangala", "Robertsonpet", "Kyasamballi"] },
+      { "name_en": "Malur", "name_kn": "ಮಾಲೂರು", "name_hi": "मालूर", "villages": ["Masthi", "Lakkur", "Tekal", "Thornahalli", "Dinnur"] },
+      { "name_en": "Mulbagal", "name_kn": "ಮುಳಬಾಗಿಲು", "name_hi": "मुलबागल", "villages": ["Avani", "Byrakur", "Tayalur", "Devarayasamudra", "Duggasandra"] },
+      { "name_en": "Srinivaspur", "name_kn": "ಶ್ರೀನಿವಾಸಪುರ", "name_hi": "श्रीनिवासपुरा", "villages": ["Rayalpad", "Ronur", "Nelavanki", "Yeldur", "Somayajalapalli"] },
+      { "name_en": "KGF", "name_kn": "ಕೆ.ಜಿ.ಎಫ್", "name_hi": "केजीएफ", "villages": ["Bethamangala", "Kyasamballi", "Andersonpet", "Oorgaum", "Sundarapalya"] }
+    ]
+  },
+  {
+    "district_code": "KOP",
+    "name_en": "Koppal",
+    "name_kn": "ಕೊಪ್ಪಳ",
+    "name_hi": "कोप्पल",
+    "taluks": [
+      { "name_en": "Koppal", "name_kn": "ಕೊಪ್ಪಳ", "name_hi": "कोप्पल", "villages": ["Munirabad", "Huligi", "Kinhal", "Alavandi", "Hitnal"] },
+      { "name_en": "Gangavathi", "name_kn": "ಗಂಗಾವತಿ", "name_hi": "गंगावती", "villages": ["Anegundi", "Karatagi", "Kanakagiri", "Marali", "Sriramnagar"] },
+      { "name_en": "Kushtagi", "name_kn": "ಕುಷ್ಟಗಿ", "name_hi": "कुश्तगी", "villages": ["Tavaragera", "Hanumasagar", "Dotihal", "Kandakur", "Mudenur"] },
+      { "name_en": "Yelburga", "name_kn": "ಯಲಬುರ್ಗಾ", "name_hi": "यलबुर्गा", "villages": ["Kuknoor", "Mangalore", "Bevoor", "Hirewankalkunta", "Tadkal"] },
+      { "name_en": "Karatagi", "name_kn": "ಕಾರಟಗಿ", "name_hi": "कराटगी", "villages": ["Karatagi", "Siddapur", "Budugumpa", "Yerdona", "Mylanapur"] },
+      { "name_en": "Kanakagiri", "name_kn": "ಕನಕಗಿರಿ", "name_hi": "कनकगिरी", "villages": ["Kanakagiri", "Navali", "Hulihyder", "Muslapur", "Sulekal"] },
+      { "name_en": "Kuknoor", "name_kn": "ಕುಕನೂರು", "name_hi": "कुकनूर", "villages": ["Kuknoor", "Itagi", "Masabanchinal", "Yeri", "Bannikoppa"] }
+    ]
+  },
+  {
+    "district_code": "MAN",
+    "name_en": "Mandya",
+    "name_kn": "ಮಂಡ್ಯ",
+    "name_hi": "मंड्या",
+    "taluks": [
+      { "name_en": "Mandya", "name_kn": "ಮಂಡ್ಯ", "name_hi": "मंड्या", "villages": ["Shivalli", "Dudda", "Keragodu", "Basaralu", "Kothathi"] },
+      { "name_en": "Krishnarajpet", "name_kn": "ಕೃಷ್ಣರಾಜಪೇಟೆ", "name_hi": "कृष्णराजपेट", "villages": ["Akkihebbalu", "Bukinakere", "Santhebachahalli", "Kikkeri", "Sheelanere"] },
+      { "name_en": "Maddur", "name_kn": "ಮದ್ದೂರು", "name_hi": "मद्दूर", "villages": ["Koppa", "Besagarahalli", "Athgur", "Chikkarsinakere", "Kestur"] },
+      { "name_en": "Malavalli", "name_kn": "ಮಳವಳ್ಳಿ", "name_hi": "मलवल्ली", "villages": ["Halaguru", "Kirugavalu", "Belakavadi", "B.G. Pura", "Purigali"] },
+      { "name_en": "Nagamangala", "name_kn": "ನಾಗಮಂಗಲ", "name_hi": "नागमंगला", "villages": ["Belluru", "Bindiganavile", "Devalapura", "Honakere", "Adichunchanagiri"] },
+      { "name_en": "Pandavapura", "name_kn": "ಪಾಂಡವಪುರ", "name_hi": "पांडवपुरा", "villages": ["Melukote", "Chinakurali", "Kyathanahalli", "K.R. Sagara", "Chinkurali"] },
+      { "name_en": "Srirangapatna", "name_kn": "ಶ್ರೀರಂಗಪಟ್ಟಣ", "name_hi": "श्रीरंगपट्टण", "villages": ["Arakere", "K. Shettihalli", "Belagola", "Palahaalli", "Ganjam"] }
+    ]
+  },
+  {
+    "district_code": "MYS",
+    "name_en": "Mysuru",
+    "name_kn": "ಮೈಸೂರು",
+    "name_hi": "मैसूर",
+    "taluks": [
+      { "name_en": "Mysuru", "name_kn": "ಮೈಸೂರು", "name_hi": "मैसूर", "villages": ["Elwal", "Jayapura", "Varuna", "Bannur", "Srirampura"] },
+      { "name_en": "Heggadadevankote", "name_kn": "ಹೆಗ್ಗಡದೇವನಕೋಟೆ", "name_hi": "हेग्गडदेवनकोटे", "villages": ["Sargur", "Antarasanthe", "Hampapura", "Kandalike", "Beechanahalli"] },
+      { "name_en": "Hunsur", "name_kn": "ಹುಣಸೂರು", "name_hi": "हुनसूर", "villages": ["Bilikere", "Gavadagere", "Hanagodu", "Rathnapuri", "Dharmapura"] },
+      { "name_en": "Krishnarajanagara", "name_kn": "ಕೃಷ್ಣರಾಜನಗರ", "name_hi": "कृष्णराजनगर", "villages": ["Saligrama", "Mirle", "Chunchanakatte", "Hebbalu", "Hanasoge"] },
+      { "name_en": "Nanjangud", "name_kn": "ನಂಜನಗೂಡು", "name_hi": "नंजनगुड", "villages": ["Hullahalli", "Kowlande", "Bilikere", "Chikkayyana Chatra", "Hura"] },
+      { "name_en": "Periyapatna", "name_kn": "ಪಿರಿಯಾಪಟ್ಟಣ", "name_hi": "पिरियापट्टणा", "villages": ["Bettadapura", "Ravanduru", "Harnahalli", "Kittur", "Bylakuppe"] },
+      { "name_en": "T. Narasipura", "name_kn": "ತಿ. ನರಸೀಪುರ", "name_hi": "टी. नरसीपुरा", "villages": ["Bannur", "Sosale", "Talakadu", "Mugur", "Gargeshwari"] },
+      { "name_en": "Sargur", "name_kn": "ಸರಗೂರು", "name_hi": "सरगूर", "villages": ["Sargur", "Nugu", "Mullur", "Kottegala", "Bidarahalli"] },
+      { "name_en": "Saligrama", "name_kn": "ಸಾಲಿಗ್ರಾಮ", "name_hi": "सालिग्राम", "villages": ["Saligrama", "Mirle", "Bheriya", "Hanasoge", "Chunchanakatte"] }
+    ]
+  },
+  {
+    "district_code": "RAI",
+    "name_en": "Raichur",
+    "name_kn": "ರಾಯಚೂರು",
+    "name_hi": "रायचूर",
+    "taluks": [
+      { "name_en": "Raichur", "name_kn": "ರಾಯಚೂರು", "name_hi": "रायचूर", "villages": ["Yergera", "Kalmal", "Devasugur", "Gillesugur", "Chandrabanda"] },
+      { "name_en": "Devadurga", "name_kn": "ದೇವದುರ್ಗ", "name_hi": "देवदुर्ग", "villages": ["Gabbur", "Jalhalli", "Arakera", "Masarkal", "Kopper"] },
+      { "name_en": "Lingsugur", "name_kn": "ಲಿಂಗಸುಗೂರು", "name_hi": "लिंगसुगूर", "villages": ["Mudgal", "Hutti", "Maski", "Gurugunta", "Anahosur"] },
+      { "name_en": "Manvi", "name_kn": "ಮಾನ್ವಿ", "name_hi": "मानवी", "villages": ["Kallur", "Sirwar", "Kurdi", "Pothnal", "Rajalbanda"] },
+      { "name_en": "Sindhanur", "name_kn": "ಸಿಂಧನೂರು", "name_hi": "सिंधनूर", "villages": ["Turvihal", "Jawalagera", "Balaganur", "Gorebal", "Salagunda"] },
+      { "name_en": "Maski", "name_kn": "ಮಸ್ಕಿ", "name_hi": "मस्की", "villages": ["Maski", "Medikinhal", "Maraladinni", "Ankushadoddi", "Udbal"] },
+      { "name_en": "Sirwar", "name_kn": "ಸಿರವಾರ", "name_hi": "सिरवार", "villages": ["Sirwar", "Kavital", "Mallat", "Byagwat", "Atkur"] }
+    ]
+  },
+  {
+    "district_code": "RAM",
+    "name_en": "Ramanagara",
+    "name_kn": "ರಾಮನಗರ",
+    "name_hi": "रामनगर",
+    "taluks": [
+      { "name_en": "Ramanagara", "name_kn": "ರಾಮನಗರ", "name_hi": "रामनगर", "villages": ["Bidadi", "Kailancha", "Kutagal", "Harisandra", "Bannikuppe"] },
+      { "name_en": "Channapatna", "name_kn": "ಚನ್ನಪಟ್ಟಣ", "name_hi": "चन्नपट्टणा", "villages": ["Malur", "Virupakshipura", "Honganaur", "Akkur", "Doddamalur"] },
+      { "name_en": "Kanakapura", "name_kn": "ಕನಕಪುರ", "name_hi": "कनकपुरा", "villages": ["Harohalli", "Sathanur", "Uyyamballi", "Kodihalli", "Maralawadi"] },
+      { "name_en": "Magadi", "name_kn": "ಮಾಗಡಿ", "name_hi": "मागडी", "villages": ["Kudur", "Solur", "Thippasandra", "Madabal", "Sankighatta"] },
+      { "name_en": "Harohalli", "name_kn": "ಹಾರೋಹಳ್ಳಿ", "name_hi": "हारोहल्ली", "villages": ["Harohalli", "Maralawadi", "Kaggalahalli", "Bannikuppe", "Cheelur"] }
+    ]
+  },
+  {
+    "district_code": "SHI",
+    "name_en": "Shivamogga",
+    "name_kn": "ಶಿವಮೊಗ್ಗ",
+    "name_hi": "शिवमोग्गा",
+    "taluks": [
+      { "name_en": "Shivamogga", "name_kn": "ಶಿವಮೊಗ್ಗ", "name_hi": "शिवमोग्गा", "villages": ["Kumsi", "Ayanur", "Harnahalli", "Holalur", "Gajanur"] },
+      { "name_en": "Bhadravathi", "name_kn": "ಭದ್ರಾವತಿ", "name_hi": "भद्रावती", "villages": ["Holehonur", "Kudligere", "Anaveri", "Paper Town", "Barandur"] },
+      { "name_en": "Hosanagara", "name_kn": "ಹೊಸನಗರ", "name_hi": "होसनगर", "villages": ["Ripponpet", "Nagara", "Humcha", "Kerehalli", "Yedur"] },
+      { "name_en": "Sagara", "name_kn": "ಸಾಗರ", "name_hi": "सागर", "villages": ["Anandapuram", "Talaguppa", "Avinahalli", "Bharangi", "Keladi"] },
+      { "name_en": "Shikaripura", "name_kn": "ಶಿಕಾರಿಪುರ", "name_hi": "शिकारीपुरा", "villages": ["Shiralakoppa", "Anjanapura", "Talagunda", "Hosur", "Udugani"] },
+      { "name_en": "Soraba", "name_kn": "ಸೊರಬ", "name_hi": "सोरबा", "villages": ["Anavatti", "Jade", "Chandragutti", "Ulavi", "Kuppagadde"] },
+      { "name_en": "Thirthahalli", "name_kn": "ತೀರ್ಥಹಳ್ಳಿ", "name_hi": "तीर्थहल्ली", "villages": ["Agumbe", "Konandur", "Mandagadde", "Megaravalli", "Malur"] }
+    ]
+  },
+  {
+    "district_code": "TUM",
+    "name_en": "Tumakuru",
+    "name_kn": "ತುಮಕೂರು",
+    "name_hi": "तुमकुरु",
+    "taluks": [
+      { "name_en": "Tumakuru", "name_kn": "ತುಮಕೂರು", "name_hi": "तुमकुरु", "villages": ["Kyathasandra", "Hebbur", "Urdigere", "Gulur", "Bellavi"] },
+      { "name_en": "Chikkanayakanahalli", "name_kn": "ಚಿಕ್ಕನಾಯಕನಹಳ್ಳಿ", "name_hi": "चिक्कनायकनहल्ली", "villages": ["Huliyar", "Kandikere", "Handanakere", "Shettikere", "Mathighatta"] },
+      { "name_en": "Gubbi", "name_kn": "ಗುಬ್ಬಿ", "name_hi": "गुब्बी", "villages": ["Nittur", "Chelur", "Kadaba", "Chandrasekharapura", "Hagalavadi"] },
+      { "name_en": "Koratagere", "name_kn": "ಕೊರಟಗೆರೆ", "name_hi": "कोरटगेरे", "villages": ["Holavanahalli", "Kolala", "Channarayadurga", "Siddarabetta", "Mavathur"] },
+      { "name_en": "Kunigal", "name_kn": "ಕುಣಿಗಲ್", "name_hi": "कुणिगल", "villages": ["Yediyur", "Huliyurdurga", "Amruthur", "Kothagere", "Hutridurga"] },
+      { "name_en": "Madhugiri", "name_kn": "ಮಧುಗಿರಿ", "name_hi": "मधुगिरी", "villages": ["Midigeshi", "Kodigenahalli", "Badavanahalli", "Puravara", "Dodderi"] },
+      { "name_en": "Pavagada", "name_kn": "ಪಾವಗಡ", "name_hi": "पावगडा", "villages": ["Y.N. Hosakote", "Thirumani", "Nidagal", "Nagalamadike", "Arasikere"] },
+      { "name_en": "Sira", "name_kn": "ಸಿರಾ", "name_hi": "सिरा", "villages": ["Kallambella", "Bukkapatna", "Hulikunte", "Gowdagere", "Pattanayakanahalli"] },
+      { "name_en": "Tiptur", "name_kn": "ತಿಪಟೂರು", "name_hi": "तिपटूर", "villages": ["Nonavinakere", "Kibbanahalli", "Honnavalli", "Halkurke", "Turuvekere Road"] },
+      { "name_en": "Turuvekere", "name_kn": "ತುರುವೇಕೆರೆ", "name_hi": "तुरुवेकेरे", "villages": ["Mayasandra", "Dabbeghatta", "Dandinasivara", "Sampige", "Banasandra"] }
+    ]
+  },
+  {
+    "district_code": "UDU",
+    "name_en": "Udupi",
+    "name_kn": "ಉಡುಪಿ",
+    "name_hi": "उडुपी",
+    "taluks": [
+      { "name_en": "Udupi", "name_kn": "ಉಡುಪಿ", "name_hi": "उडुपी", "villages": ["Manipal", "Malpe", "Hiriadka", "Brahmavar", "Udyavara"] },
+      { "name_en": "Karkala", "name_kn": "ಕಾರ್ಕಳ", "name_hi": "करकला", "villages": ["Ajekar", "Nitte", "Bailoor", "Belman", "Mudar"] },
+      { "name_en": "Kundapura", "name_kn": "ಕುಂದಾಪುರ", "name_hi": "कुंदापुरा", "villages": ["Gangolli", "Koteshwara", "Tekkatte", "Vandse", "Basrur"] },
+      { "name_en": "Brahmavar", "name_kn": "ಬ್ರಹ್ಮಾವರ", "name_hi": "ब्रह्मावर", "villages": ["Brahmavar", "Barkur", "Kota", "Saligrama", "Saibrakatte"] },
+      { "name_en": "Byndoor", "name_kn": "ಬೈಂದೂರು", "name_hi": "बयंदूर", "villages": ["Byndoor", "Kollur", "Shiroor", "Uppunda", "Kirimaneshwara"] },
+      { "name_en": "Hebri", "name_kn": "ಹೆಬ್ರಿ", "name_hi": "हेब्री", "villages": ["Hebri", "Chara", "Mudradi", "Muniyal", "Kuchur"] },
+      { "name_en": "Kaup", "name_kn": "ಕಾಪು", "name_hi": "कापु", "villages": ["Kaup", "Padubidri", "Shirva", "Katapady", "Uchila"] }
+    ]
+  },
+  {
+    "district_code": "UK",
+    "name_en": "Uttara Kannada",
+    "name_kn": "ಉತ್ತರ ಕನ್ನಡ",
+    "name_hi": "उत्तर कन्नड़",
+    "taluks": [
+      { "name_en": "Karwar", "name_kn": "ಕಾರವಾರ", "name_hi": "कारवार", "villages": ["Sadashivgad", "Ankola Road", "Mallapur", "Kadra", "Baad"] },
+      { "name_en": "Ankola", "name_kn": "ಅಂಕೋಲಾ", "name_hi": "अंकोला", "villages": ["Hattikeri", "Avarsa", "Belekeri", "Achave", "Gokarna Road"] },
+      { "name_en": "Bhatkal", "name_kn": "ಭಟ್ಕಳ", "name_hi": "भटकल", "villages": ["Murudeshwar", "Shirali", "Manki", "Susgadi", "Jali"] },
+      { "name_en": "Haliyal", "name_kn": "ಹಳಿಯಾಳ", "name_hi": "हलियाल", "villages": ["Dandeli", "Sambrani", "Murkwad", "Tergaon", "Bhagavati"] },
+      { "name_en": "Honnavar", "name_kn": "ಹೊನ್ನಾವರ", "name_hi": "होन्नावर", "villages": ["Kasarkod", "Manki", "Gersoppa", "Haldipur", "Kumta Road"] },
+      { "name_en": "Joida", "name_kn": "ಜೋಯಿಡಾ", "name_hi": "जोईडा", "villages": ["Ramanagar", "Ganeshgudi", "Castle Rock", "Tinai Ghat", "Ulavi"] },
+      { "name_en": "Kumta", "name_kn": "ಕುಮಟಾ", "name_hi": "कुमटा", "villages": ["Gokarna", "Mirjan", "Kagal", "Hegde", "Tadri"] },
+      { "name_en": "Mundgod", "name_kn": "ಮುಂಡಗೋಡ", "name_hi": "मुंडगोड", "villages": ["Pala", "Malgi", "Chigalli", "Indur", "Katur"] },
+      { "name_en": "Siddapur", "name_kn": "ಸಿದ್ದಾಪುರ", "name_hi": "सिद्धापुर", "villages": ["Bilagi", "Kyadgi", "Kansur", "Bedkani", "Tyagli"] },
+      { "name_en": "Sirsi", "name_kn": "ಶಿರಸಿ", "name_hi": "सिरसी", "villages": ["Banavasi", "Yellapur Road", "Sampkhand", "Hulekal", "Sonda"] },
+      { "name_en": "Yellapur", "name_kn": "ಯಲ್ಲಾಪುರ", "name_hi": "यल्लापुर", "villages": ["Manchikeri", "Kirwatti", "Idgundi", "Magod", "Vajralli"] },
+      { "name_en": "Dandeli", "name_kn": "ದಾಂಡೇಲಿ", "name_hi": "दांदेली", "villages": ["Dandeli", "Ambikanagar", "Kulgi", "Barchi", "Kogilban"] }
+    ]
+  },
+  {
+    "district_code": "VIJ_N",
+    "name_en": "Vijayanagara",
+    "name_kn": "ವಿಜಯನಗರ",
+    "name_hi": "विजयनगर",
+    "taluks": [
+      { "name_en": "Hosapete", "name_kn": "ಹೊಸಪೇಟೆ", "name_hi": "होसपेट", "villages": ["Kamalapura", "Hampi", "Mariyammanahalli", "Gadiganur", "Papinayakanahalli"] },
+      { "name_en": "Hagaribommanahalli", "name_kn": "ಹಗರಿಬೊಮ್ಮನಹಳ್ಳಿ", "name_hi": "हगरीबोम्मनहल्ली", "villages": ["Kogali", "Hampasagara", "Thambrahalli", "Mori", "Byasigideri"] },
+      { "name_en": "Harapanahalli", "name_kn": "ಹರಪನಹಳ್ಳಿ", "name_hi": "हरपनहल्ली", "villages": ["Telagi", "Arasikere", "Chigateri", "Uchangidurga", "Haluvagalu"] },
+      { "name_en": "Hoovina Hadagali", "name_kn": "ಹೂವಿನ ಹಡಗಲಿ", "name_hi": "हूविना हडगली", "villages": ["Hirehadagali", "Itagi", "Holalu", "Mailara", "Sogi"] },
+      { "name_en": "Kotturu", "name_kn": "ಕೊಟ್ಟೂರು", "name_hi": "कोट्टूर", "villages": ["Kotturu", "Ujjini", "Rampura", "Chikkajogihalli", "Alabur"] },
+      { "name_en": "Kudligi", "name_kn": "ಕೂಡ್ಲಿಗಿ", "name_hi": "कुडलिगी", "villages": ["Gudekote", "Hosahalli", "Khanahosahalli", "Nimbalageri", "Banavikallu"] }
+    ]
+  },
+  {
+    "district_code": "VIJ",
+    "name_en": "Vijayapura",
+    "name_kn": "ವಿಜಯಪುರ",
+    "name_hi": "विजयपुरा",
+    "taluks": [
+      { "name_en": "Vijayapura", "name_kn": "ವಿಜಯಪುರ", "name_hi": "विजयपुरा", "villages": ["Tikota", "Babaleshwar", "Nidoni", "Nagthan", "Mamadapura"] },
+      { "name_en": "Basavana Bagewadi", "name_kn": "ಬಸವನ ಬಾಗೇವಾಡಿ", "name_hi": "बसवना बागेवाडी", "villages": ["Managuli", "Kolhar", "Nidgundi", "Huvina Hippargi", "Telagi"] },
+      { "name_en": "Indi", "name_kn": "ಇಂಡಿ", "name_hi": "इंडी", "villages": ["Chadchan", "Horti", "Ballolli", "Salotagi", "Atharga"] },
+      { "name_en": "Muddebihal", "name_kn": "ಮುದ್ದೇಬಿಹಾಳ", "name_hi": "मुद्देबिहाल", "villages": ["Talikoti", "Nalatwad", "Dhavalagi", "Tangadagi", "Mudur"] },
+      { "name_en": "Sindagi", "name_kn": "ಸಿಂದಗಿ", "name_hi": "सिंदगी", "villages": ["Devar Hippargi", "Almel", "Moratagi", "Korawar", "Golgeri"] },
+      { "name_en": "Babaleshwar", "name_kn": "ಬಬಲೇಶ್ವರ", "name_hi": "बबलेश्वर", "villages": ["Babaleshwar", "Sarawad", "Kambagi", "Kanamadi", "Mamadapur"] },
+      { "name_en": "Chadchan", "name_kn": "ಚಡಚಣ", "name_hi": "चडचण", "villages": ["Chadchan", "Zalki", "Shiradon", "Hattalli", "Revatgaon"] },
+      { "name_en": "Devar Hippargi", "name_kn": "ದೇವರ ಹಿಪ್ಪರಗಿ", "name_hi": "देवर हिप्परगी", "villages": ["Devar Hippargi", "Kalkeri", "Kondaguli", "Hittinalli", "Sasanur"] },
+      { "name_en": "Kolhar", "name_kn": "ಕೊಲ್ಹಾರ", "name_hi": "कोलहार", "villages": ["Kolhar", "Kudagi", "Ronihal", "Telagi", "Chikkalagi"] },
+      { "name_en": "Nidagundi", "name_kn": "ನಿಡಗುಂದಿ", "name_hi": "निडगुंदी", "villages": ["Nidagundi", "Almatti", "Yalwar", "Benal", "Araladinni"] },
+      { "name_en": "Talikoti", "name_kn": "ತಾಳಿಕೋಟೆ", "name_hi": "तालीकोटे", "villages": ["Talikoti", "Harnal", "Minajagi", "Bommangogi", "Kavadimatti"] },
+      { "name_en": "Tikota", "name_kn": "ತಿಕೋಟಾ", "name_hi": "तिकोटा", "villages": ["Tikota", "Kanamadi", "Toravi", "Honawad", "Babanagar"] }
+    ]
+  },
+  {
+    "district_code": "YAD",
+    "name_en": "Yadgir",
+    "name_kn": "ಯಾದಗಿರಿ",
+    "name_hi": "यादगीर",
+    "taluks": [
+      { "name_en": "Yadgir", "name_kn": "ಯಾದಗಿರಿ", "name_hi": "यादगीर", "villages": ["Saidapur", "Hattikuni", "Balichakra", "Bheemarayana Gudi", "Konkal"] },
+      { "name_en": "Shahapur", "name_kn": "ಶಹಾಪುರ", "name_hi": "शहापुर", "villages": ["Gogi", "Sagar", "Dornahalli", "Hayyal", "Bheemarayanagudi"] },
+      { "name_en": "Shorapur", "name_kn": "ಸುರಪುರ", "name_hi": "शोरापुर", "villages": ["Kembhavi", "Hunasagi", "Kodekal", "Kakkera", "Rangampet"] },
+      { "name_en": "Gurmitkal", "name_kn": "ಗುರುಮಠಕಲ್", "name_hi": "गुरमीतकल", "villages": ["Gurmitkal", "Chintanalli", "Kandakur", "Narasapur", "Yelheri"] },
+      { "name_en": "Hunasagi", "name_kn": "ಹುಣಸಗಿ", "name_hi": "हुनसगी", "villages": ["Hunasagi", "Kakkera", "Kodekal", "Narayanpur", "Devapur"] },
+      { "name_en": "Wadagera", "name_kn": "ವಡಗೇರಾ", "name_hi": "वडगेरा", "villages": ["Wadagera", "Bendebembali", "Kurmalli", "Tuminakur", "Gundalli"] }
+    ]
+  }
+]
