@@ -1266,74 +1266,92 @@ class AdvisorService:
         taluk: Optional[str] = None,
         village: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Computes 30/60/90-day price ranges linked to official supply signals or market baseline."""
+        """Computes 30/60/90-day price ranges and predicted avg price based on district avg acres."""
         summary = self.area_repo.get_complete_area_summary(
             district, season, year, crop=crop, taluk=taluk, village=village
         )
         matched_crop = summary.get("crop", crop or "Onion")
+        farmer_rep = summary.get("farmer_reported") or {}
+        avg_acres = float(farmer_rep.get("avg_acres") or 0.0)
+        entry_count = int(farmer_rep.get("entry_count") or 0)
+        breakdown = list(summary.get("district_breakdown") or [])
+
         state_off = summary.get("state_official") or {}
         has_official_area = bool(state_off)
         signal = state_off.get("signal_category", "normal")
         area_ratio = state_off.get("area_ratio_vs_5yr", 1.0)
         pct_diff = round((area_ratio - 1.0) * 100.0, 1)
 
-        # Base price estimate: use Onion defaults for Onion, or latest Karnataka median price for other crops
-        base_p50 = 3800.0
-        if matched_crop.lower() != "onion" and getattr(self, "panel", None) is not None and not self.panel.empty:
-            try:
-                crop_col = "crop" if "crop" in self.panel.columns else None
-                if crop_col:
-                    sub = self.panel[self.panel[crop_col].astype(str).str.lower() == matched_crop.lower()]
-                    if not sub.empty and "modal_price" in sub.columns:
-                        recent_med = float(sub["modal_price"].dropna().tail(100).median())
-                        if recent_med > 0:
-                            base_p50 = round(recent_med, -1)
-            except Exception:
-                pass
+        # Base price estimate from real Karnataka panel / history for the selected crop
+        base_p50 = 3800.0 if matched_crop.lower() == "onion" else 3500.0
+        crop_l = matched_crop.lower()
+        for df_src in [self.panel_df, self.history_df]:
+            if df_src is None or df_src.empty or "crop" not in df_src.columns or "modal_price" not in df_src.columns:
+                continue
+            sub = df_src[df_src["crop"].astype(str).str.strip().str.lower() == crop_l]
+            if not sub.empty:
+                recent_med = float(sub["modal_price"].dropna().tail(200).median())
+                if recent_med > 0:
+                    base_p50 = round(recent_med, -1)
+                    break
 
-        if matched_crop.lower() == "onion":
-            horizons_out = [
-                {
-                    "horizon_days": 30,
-                    "p10_downside": 3200,
-                    "p50_expected": 3800,
-                    "p90_upside": 4600,
-                    "price_range_text": "₹3,200 to ₹4,600",
-                    "confidence_badge": "Fair" if summary.get("district_official_available") else "Low"
-                },
-                {
-                    "horizon_days": 60,
-                    "p10_downside": 2900,
-                    "p50_expected": 3700,
-                    "p90_upside": 4800,
-                    "price_range_text": "₹2,900 to ₹4,800",
-                    "confidence_badge": "Fair" if summary.get("district_official_available") else "Low"
-                },
-                {
-                    "horizon_days": 90,
-                    "p10_downside": 2600,
-                    "p50_expected": 3600,
-                    "p90_upside": 5100,
-                    "price_range_text": "₹2,600 to ₹5,100",
-                    "confidence_badge": "Low"
-                }
-            ]
-        else:
-            horizons_out = []
-            for days, spread in [(30, 0.15), (60, 0.22), (90, 0.28)]:
-                p10 = int(round(base_p50 * (1 - spread), -1))
-                p50 = int(round(base_p50, -1))
-                p90 = int(round(base_p50 * (1 + spread), -1))
-                horizons_out.append({
-                    "horizon_days": days,
-                    "p10_downside": p10,
-                    "p50_expected": p50,
-                    "p90_upside": p90,
-                    "price_range_text": f"₹{p10:,} to ₹{p90:,}",
-                    "confidence_badge": "Low"
-                })
+        # Reference baseline farm size (cross-district average if >=3 districts reported, else 5.0 acres)
+        ref_acres = 5.0
+        if len(breakdown) >= 3:
+            mean_across = sum(float(d["avg_acres"]) for d in breakdown) / len(breakdown)
+            if mean_across > 0:
+                ref_acres = round(mean_across, 2)
 
-        if has_official_area:
+        def _predict_from_avg_acres(d_avg: float) -> tuple:
+            if d_avg <= 0:
+                return round(base_p50, -1), 0.0, signal
+            ratio = d_avg / max(ref_acres, 1.0)
+            # Higher avg acreage -> higher harvest supply -> lower expected price (elasticity -0.18, clamped [-20%, +18%])
+            raw_impact = max(-0.20, min(0.18, -0.18 * (ratio - 1.0)))
+            pred = round(base_p50 * (1.0 + raw_impact), -1)
+            impact_pct = round(raw_impact * 100.0, 1)
+            d_sig = "higher" if d_avg > ref_acres * 1.1 else "lower" if d_avg < ref_acres * 0.9 else "normal"
+            return pred, impact_pct, d_sig
+
+        predicted_avg_price, price_impact_pct, area_signal = _predict_from_avg_acres(avg_acres)
+        if avg_acres > 0:
+            signal = area_signal
+
+        enriched_breakdown = []
+        for item in breakdown:
+            d_pred, _, _ = _predict_from_avg_acres(float(item.get("avg_acres") or 0.0))
+            enriched_breakdown.append({
+                "district": item["district"],
+                "entry_count": item["entry_count"],
+                "total_acres": item["total_acres"],
+                "avg_acres": item["avg_acres"],
+                "predicted_avg_price": d_pred,
+            })
+
+        horizons_out = []
+        center_p50 = predicted_avg_price if avg_acres > 0 else base_p50
+        for days, spread, drift in [(30, 0.15, 1.0), (60, 0.22, 0.98), (90, 0.28, 0.96)]:
+            p50 = int(round(center_p50 * drift, -1))
+            p10 = int(round(p50 * (1 - spread), -1))
+            p90 = int(round(p50 * (1 + spread), -1))
+            horizons_out.append({
+                "horizon_days": days,
+                "p10_downside": p10,
+                "p50_expected": p50,
+                "p90_upside": p90,
+                "price_range_text": f"₹{p10:,} to ₹{p90:,}",
+                "confidence_badge": "Fair" if (entry_count >= 5 or summary.get("district_official_available")) else "Low"
+            })
+
+        if avg_acres > 0:
+            impact_word = "lower" if price_impact_pct < 0 else "higher" if price_impact_pct > 0 else "similar to baseline"
+            summary_sentence = (
+                f"In {summary.get('district', district)}, {entry_count} farmer(s) reported an average of "
+                f"{avg_acres:.1f} acres of {matched_crop}. Predicted average price: ₹{int(predicted_avg_price):,}/qtl "
+                f"({abs(price_impact_pct):.1f}% {impact_word} vs ₹{int(base_p50):,}/qtl baseline)."
+            )
+            conf_level = f"Based on {entry_count} farmer sowing report(s) (avg {avg_acres:.1f} acres vs {ref_acres:.1f} ac baseline) and Karnataka mandi prices."
+        elif has_official_area:
             direction_word = "higher" if pct_diff > 0 else "lower" if pct_diff < 0 else "in line with"
             summary_sentence = (
                 f"State {matched_crop} area is {abs(pct_diff):.1f}% {direction_word} the 5-year average. "
@@ -1356,11 +1374,16 @@ class AdvisorService:
             "year": str(year),
             "supply_signal": signal,
             "supply_summary_sentence": summary_sentence,
+            "avg_acres": avg_acres,
+            "baseline_avg_price": base_p50,
+            "predicted_avg_price": predicted_avg_price,
+            "price_impact_pct": price_impact_pct,
+            "district_breakdown": enriched_breakdown,
             "horizons": horizons_out,
-            "confidence_badge": "Fair" if summary.get("district_official_available") else "Low",
+            "confidence_badge": "Fair" if (entry_count >= 5 or summary.get("district_official_available")) else "Low",
             "confidence_level": conf_level,
-            "explanation_text": "Market arrivals at harvest time dictate daily price swings.",
-            "farmer_acreage_isolated_notice": "Farmer-reported acreage is strictly isolated and does not alter this price forecast.",
+            "explanation_text": "Larger average planted acreage increases expected harvest supply, moderating prices; smaller average acreage tightens supply.",
+            "farmer_acreage_isolated_notice": "Farmer-reported acreage is strictly isolated from official statistics and used for district-wise average sowing outlook.",
             "autonomy_disclaimer": "This is advice, the decision is yours.",
             "synthetic_banner": None
         }

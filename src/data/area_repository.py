@@ -28,31 +28,116 @@ class AreaRepository:
         self.max_acres = float(area_cfg.get("max_single_entry_acres", 500.0))
         self.min_entries_threshold = int(area_cfg.get("min_farmer_entries_threshold", 30))
         self.min_coverage_pct_threshold = float(area_cfg.get("min_coverage_pct_threshold", 5.0))
-        self.known_districts = area_cfg.get("known_districts", [])
-        self.known_seasons = area_cfg.get("known_seasons", ["Kharif", "Late Kharif", "Rabi", "Total"])
+        self.known_districts = list(area_cfg.get("known_districts", []))
+        self.known_seasons = area_cfg.get("known_seasons", ["Kharif", "Late Kharif", "Rabi", "Summer", "Total"])
+
+        # Load all 31 Karnataka districts from master_districts CSV if available
+        master_districts_path = self.config.get("paths", {}).get("master_districts", "data/master/districts.csv")
+        if os.path.exists(master_districts_path):
+            try:
+                dist_df = pd.read_csv(master_districts_path)
+                for name in dist_df["name_en"].dropna().astype(str).tolist():
+                    if name not in self.known_districts:
+                        self.known_districts.append(name)
+            except Exception:
+                pass
+
+        self.district_aliases = {
+            "bagalkot": "Bagalakote",
+            "bellary": "Ballari",
+            "belgaum": "Belagavi",
+            "bijapur": "Vijayapura",
+            "gulbarga": "Kalaburagi",
+            "shimoga": "Shivamogga",
+            "mysore": "Mysuru",
+            "tumkur": "Tumakuru",
+            "chikmagalur": "Chikkamagaluru",
+            "chikkaballapur": "Chikkaballapura",
+            "bangalore urban": "Bengaluru Urban",
+            "bangalore rural": "Bengaluru Rural",
+            "chamrajnagar": "Chamarajanagar",
+            "davangere": "Davanagere",
+            "mangalore": "Dakshina Kannada",
+        }
+
+        # Load all crops from master_crops CSV if available
+        self.known_crops: List[str] = ["Onion"]
+        master_crops_path = self.config.get("paths", {}).get("master_crops", "data/master/crops.csv")
+        if os.path.exists(master_crops_path):
+            try:
+                crop_df = pd.read_csv(master_crops_path)
+                for name in crop_df["name_en"].dropna().astype(str).tolist():
+                    if name not in self.known_crops:
+                        self.known_crops.append(name)
+            except Exception:
+                pass
         
         # Ensure DB directory exists and schema is initialized
         os.makedirs(os.path.dirname(self.db_path) or ".", exist_ok=True)
         self._init_db()
 
     def _init_db(self):
-        """Initialize SQLite table for farmer area reports with unique constraint for upsert."""
+        """Initialize SQLite table for farmer area reports with migration for crop/taluk/village."""
         with sqlite3.connect(self.db_path) as conn:
-            conn.execute("""
-                CREATE TABLE IF NOT EXISTS farmer_area_reports (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    district TEXT NOT NULL,
-                    season TEXT NOT NULL,
-                    year TEXT NOT NULL,
-                    acres REAL NOT NULL,
-                    device_id_hash TEXT NOT NULL,
-                    created_at TIMESTAMP NOT NULL,
-                    updated_at TIMESTAMP NOT NULL,
-                    is_anomaly INTEGER DEFAULT 0,
-                    anomaly_reason TEXT,
-                    UNIQUE(device_id_hash, district, season, year)
-                )
-            """)
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name='farmer_area_reports'"
+            )
+            table_exists = cursor.fetchone() is not None
+
+            if not table_exists:
+                conn.execute("""
+                    CREATE TABLE farmer_area_reports (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        crop TEXT NOT NULL DEFAULT 'Onion',
+                        district TEXT NOT NULL,
+                        taluk TEXT NOT NULL DEFAULT '',
+                        village TEXT NOT NULL DEFAULT '',
+                        season TEXT NOT NULL,
+                        year TEXT NOT NULL,
+                        acres REAL NOT NULL,
+                        device_id_hash TEXT NOT NULL,
+                        created_at TIMESTAMP NOT NULL,
+                        updated_at TIMESTAMP NOT NULL,
+                        is_anomaly INTEGER DEFAULT 0,
+                        anomaly_reason TEXT,
+                        UNIQUE(device_id_hash, crop, district, taluk, village, season, year)
+                    )
+                """)
+            else:
+                cursor.execute("PRAGMA table_info(farmer_area_reports)")
+                cols = {row[1] for row in cursor.fetchall()}
+                if "crop" not in cols or "taluk" not in cols or "village" not in cols:
+                    conn.execute("""
+                        CREATE TABLE farmer_area_reports_new (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            crop TEXT NOT NULL DEFAULT 'Onion',
+                            district TEXT NOT NULL,
+                            taluk TEXT NOT NULL DEFAULT '',
+                            village TEXT NOT NULL DEFAULT '',
+                            season TEXT NOT NULL,
+                            year TEXT NOT NULL,
+                            acres REAL NOT NULL,
+                            device_id_hash TEXT NOT NULL,
+                            created_at TIMESTAMP NOT NULL,
+                            updated_at TIMESTAMP NOT NULL,
+                            is_anomaly INTEGER DEFAULT 0,
+                            anomaly_reason TEXT,
+                            UNIQUE(device_id_hash, crop, district, taluk, village, season, year)
+                        )
+                    """)
+                    conn.execute("""
+                        INSERT INTO farmer_area_reports_new (
+                            id, crop, district, taluk, village, season, year, acres,
+                            device_id_hash, created_at, updated_at, is_anomaly, anomaly_reason
+                        )
+                        SELECT
+                            id, 'Onion', district, '', '', season, year, acres,
+                            device_id_hash, created_at, updated_at, is_anomaly, anomaly_reason
+                        FROM farmer_area_reports
+                    """)
+                    conn.execute("DROP TABLE farmer_area_reports")
+                    conn.execute("ALTER TABLE farmer_area_reports_new RENAME TO farmer_area_reports")
             conn.commit()
 
     @staticmethod
@@ -62,20 +147,45 @@ class AreaRepository:
             device_id = "unknown_device"
         return hashlib.sha256(device_id.encode("utf-8")).hexdigest()
 
+    def normalize_district(self, district: str) -> str:
+        """Normalize district name against known Karnataka districts and common aliases."""
+        raw = (district or "").strip()
+        low = raw.lower()
+        canonical = self.district_aliases.get(low, raw)
+        for kd in self.known_districts:
+            if kd.lower() == canonical.lower() or kd.lower() == low:
+                return kd
+        raise ValueError(
+            f"Unknown district '{district}'. Valid Karnataka districts include: {', '.join(self.known_districts[:6])}..."
+        )
+
+    def normalize_crop(self, crop: Optional[str]) -> str:
+        """Normalize crop name against master_crops, defaulting to Onion."""
+        raw = (crop or "").strip()
+        if not raw:
+            return "Onion"
+        for kc in self.known_crops:
+            if kc.lower() == raw.lower():
+                return kc
+        return raw
+
     def submit_report(
         self,
         district: str,
         season: str,
         year: str,
         acres: float,
-        device_id: str
+        device_id: str,
+        crop: str = "Onion",
+        taluk: str = "",
+        village: str = "",
     ) -> Dict[str, Any]:
         """Validate, check anomalies, and upsert a farmer area report.
         
         Hard rules:
         - acres > 0 and <= max_acres (500)
         - known district
-        - one entry per device per district per season (updates if existing)
+        - one entry per device per crop, district, taluk, village, season, year (updates if existing)
         - no personal data stored; device_id is hashed
         """
         # 1. Validation
@@ -87,16 +197,10 @@ class AreaRepository:
                 f"Please verify your land size."
             )
 
-        # Normalize district
-        matched_district = None
-        for kd in self.known_districts:
-            if kd.lower() == district.strip().lower():
-                matched_district = kd
-                break
-        if not matched_district:
-            raise ValueError(
-                f"Unknown district '{district}'. Valid Karnataka districts include: {', '.join(self.known_districts[:6])}..."
-            )
+        matched_district = self.normalize_district(district)
+        matched_crop = self.normalize_crop(crop)
+        clean_taluk = (taluk or "").strip()
+        clean_village = (village or "").strip()
 
         # Normalize season
         matched_season = None
@@ -116,7 +220,7 @@ class AreaRepository:
         with sqlite3.connect(self.db_path) as conn:
             cursor = conn.cursor()
 
-            # Check frequency from this device (e.g. > 15 submissions in total)
+            # Check frequency from this device
             cursor.execute(
                 "SELECT COUNT(*) FROM farmer_area_reports WHERE device_id_hash = ?",
                 (device_hash,)
@@ -128,8 +232,11 @@ class AreaRepository:
 
             # Check if updating an existing record
             cursor.execute(
-                "SELECT id, acres FROM farmer_area_reports WHERE device_id_hash = ? AND district = ? AND season = ? AND year = ?",
-                (device_hash, matched_district, matched_season, str(year))
+                """SELECT id, acres FROM farmer_area_reports
+                   WHERE device_id_hash = ? AND LOWER(crop) = LOWER(?) AND district = ?
+                     AND LOWER(taluk) = LOWER(?) AND LOWER(village) = LOWER(?)
+                     AND season = ? AND year = ?""",
+                (device_hash, matched_crop, matched_district, clean_taluk, clean_village, matched_season, str(year))
             )
             existing = cursor.fetchone()
 
@@ -148,10 +255,12 @@ class AreaRepository:
             else:
                 cursor.execute("""
                     INSERT INTO farmer_area_reports (
-                        district, season, year, acres, device_id_hash, created_at, updated_at, is_anomaly, anomaly_reason
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        crop, district, taluk, village, season, year, acres,
+                        device_id_hash, created_at, updated_at, is_anomaly, anomaly_reason
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, (
-                    matched_district, matched_season, str(year), acres, device_hash, now, now,
+                    matched_crop, matched_district, clean_taluk, clean_village,
+                    matched_season, str(year), acres, device_hash, now, now,
                     is_anomaly, "; ".join(anomaly_reasons) if anomaly_reasons else None
                 ))
                 record_id = cursor.lastrowid
@@ -163,7 +272,10 @@ class AreaRepository:
             "status": "success",
             "action": action,
             "record_id": record_id,
+            "crop": matched_crop,
             "district": matched_district,
+            "taluk": clean_taluk,
+            "village": clean_village,
             "season": matched_season,
             "year": str(year),
             "reported_acres": acres,
@@ -173,29 +285,102 @@ class AreaRepository:
         }
 
     def get_farmer_reports_summary(
-        self, district: str, season: str, year: str
+        self,
+        district: str,
+        season: str,
+        year: str,
+        crop: str = "Onion",
+        taluk: Optional[str] = None,
+        village: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Aggregate farmer-reported acreage for a district, season, and year."""
+        """Aggregate farmer-reported acreage for a crop, district (and optional taluk/village), season, and year."""
+        matched_crop = self.normalize_crop(crop)
         with sqlite3.connect(self.db_path) as conn:
             cursor = conn.cursor()
             cursor.execute("""
                 SELECT COUNT(*), COALESCE(SUM(acres), 0.0)
                 FROM farmer_area_reports
-                WHERE LOWER(district) = LOWER(?) AND LOWER(season) = LOWER(?) AND year = ?
+                WHERE LOWER(crop) = LOWER(?) AND LOWER(district) = LOWER(?) AND LOWER(season) = LOWER(?) AND year = ?
                   AND is_anomaly = 0
-            """, (district, season, str(year)))
+            """, (matched_crop, district, season, str(year)))
             count, total_acres = cursor.fetchone()
 
+            taluk_count = None
+            taluk_acres = None
+            if taluk and taluk.strip():
+                cursor.execute("""
+                    SELECT COUNT(*), COALESCE(SUM(acres), 0.0)
+                    FROM farmer_area_reports
+                    WHERE LOWER(crop) = LOWER(?) AND LOWER(district) = LOWER(?)
+                      AND LOWER(taluk) = LOWER(?) AND LOWER(season) = LOWER(?) AND year = ?
+                      AND is_anomaly = 0
+                """, (matched_crop, district, taluk.strip(), season, str(year)))
+                t_c, t_a = cursor.fetchone()
+                taluk_count = int(t_c)
+                taluk_acres = float(t_a)
+
         return {
+            "crop": matched_crop,
             "district": district,
+            "taluk": taluk.strip() if taluk else None,
+            "village": village.strip() if village else None,
             "season": season,
             "year": str(year),
             "entry_count": int(count),
             "total_reported_acres": float(total_acres),
-            "total_reported_hectares": round(acres_to_hectares(total_acres), 2)
+            "avg_acres": round(float(total_acres) / int(count), 2) if int(count) > 0 else 0.0,
+            "total_reported_hectares": round(acres_to_hectares(total_acres), 2),
+            "taluk_entry_count": taluk_count,
+            "taluk_reported_acres": taluk_acres,
         }
 
-    def get_officer_review_data(self, district: str = "Mysuru", limit: int = 20) -> Dict[str, Any]:
+    def get_district_acreage_breakdown(
+        self,
+        crop: str = "Onion",
+        season: Optional[str] = None,
+        year: str = "2024-25",
+    ) -> List[Dict[str, Any]]:
+        """Return district-wise farmer report counts, total acres, and average acres for a crop/year."""
+        matched_crop = self.normalize_crop(crop)
+        with sqlite3.connect(self.db_path) as conn:
+            cursor = conn.cursor()
+            if season and season.strip().lower() != "all":
+                cursor.execute("""
+                    SELECT district, COUNT(*), COALESCE(SUM(acres), 0.0), COALESCE(AVG(acres), 0.0)
+                    FROM farmer_area_reports
+                    WHERE LOWER(crop) = LOWER(?) AND LOWER(season) = LOWER(?) AND year = ?
+                      AND is_anomaly = 0
+                    GROUP BY district
+                    ORDER BY AVG(acres) DESC, COUNT(*) DESC
+                """, (matched_crop, season.strip(), str(year)))
+            else:
+                cursor.execute("""
+                    SELECT district, COUNT(*), COALESCE(SUM(acres), 0.0), COALESCE(AVG(acres), 0.0)
+                    FROM farmer_area_reports
+                    WHERE LOWER(crop) = LOWER(?) AND year = ?
+                      AND is_anomaly = 0
+                    GROUP BY district
+                    ORDER BY AVG(acres) DESC, COUNT(*) DESC
+                """, (matched_crop, str(year)))
+            rows = cursor.fetchall()
+
+        return [
+            {
+                "district": str(r[0]),
+                "entry_count": int(r[1]),
+                "total_acres": round(float(r[2]), 2),
+                "avg_acres": round(float(r[3]), 2),
+            }
+            for r in rows
+        ]
+
+    def get_officer_review_data(
+        self,
+        district: str = "Mysuru",
+        limit: int = 20,
+        crop: Optional[str] = None,
+        taluk: Optional[str] = None,
+    ) -> Dict[str, Any]:
         """Fetch anonymized farmer submissions and statistics for FPO officer review."""
         with sqlite3.connect(self.db_path) as conn:
             cursor = conn.cursor()
@@ -213,12 +398,25 @@ class AreaRepository:
             """)
             anomaly_count = cursor.fetchone()[0]
 
-            cursor.execute("""
-                SELECT device_id_hash, acres, district, season, year, is_anomaly, anomaly_reason, created_at
+            where_clauses = []
+            params: List[Any] = []
+            if crop and crop.strip() and crop.strip().lower() != "all":
+                where_clauses.append("LOWER(crop) = LOWER(?)")
+                params.append(crop.strip())
+            if taluk and taluk.strip():
+                where_clauses.append("LOWER(taluk) = LOWER(?)")
+                params.append(taluk.strip())
+
+            where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
+            params.append(limit)
+
+            cursor.execute(f"""
+                SELECT device_id_hash, acres, crop, district, taluk, village, season, year, is_anomaly, anomaly_reason, created_at
                 FROM farmer_area_reports
+                {where_sql}
                 ORDER BY created_at DESC
                 LIMIT ?
-            """, (limit,))
+            """, tuple(params))
             rows = cursor.fetchall()
 
         submissions = []
@@ -231,12 +429,15 @@ class AreaRepository:
                 "device_hash": masked_hash,
                 "acres": acres_val,
                 "hectares": hectares_val,
-                "district": str(r[2]),
-                "season": str(r[3]),
-                "year": str(r[4]),
-                "is_anomaly": bool(r[5]),
-                "anomaly_reason": str(r[6]) if r[6] else None,
-                "created_at": str(r[7])
+                "crop": str(r[2] or "Onion"),
+                "district": str(r[3]),
+                "taluk": str(r[4] or ""),
+                "village": str(r[5] or ""),
+                "season": str(r[6]),
+                "year": str(r[7]),
+                "is_anomaly": bool(r[8]),
+                "anomaly_reason": str(r[9]) if r[9] else None,
+                "created_at": str(r[10])
             })
 
         return {
@@ -261,12 +462,15 @@ class AreaRepository:
         return df
 
     def get_official_area_metrics(
-        self, region_name: str, level: str, season: str, year: str
+        self, region_name: str, level: str, season: str, year: str, crop: str = "Onion"
     ) -> Optional[Dict[str, Any]]:
         """Look up official area/production for a specific region, season, and year.
         
+        Currently official NHB/DES area statistics are loaded for Onion.
         Calculates 5-year baseline average and comparisons.
         """
+        if (crop or "Onion").strip().lower() != "onion":
+            return None
         df = self.load_official_dataset()
         
         # Filter matching region and level
@@ -355,7 +559,13 @@ class AreaRepository:
         }
 
     def get_complete_area_summary(
-        self, district: str, season: str, year: str
+        self,
+        district: str,
+        season: str,
+        year: str,
+        crop: str = "Onion",
+        taluk: Optional[str] = None,
+        village: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Aggregate farmer reports and official district, state, and country statistics.
         
@@ -365,20 +575,32 @@ class AreaRepository:
         - Coverage ratio = reported / official district area.
         - If coverage < 5% or N < 30, flag 'too_few_reports' = True.
         """
-        # 1. Farmer reports in district
-        farmer_summary = self.get_farmer_reports_summary(district, season, year)
+        matched_crop = self.normalize_crop(crop)
+        try:
+            matched_district = self.normalize_district(district)
+        except ValueError:
+            matched_district = district
+
+        # 1. Farmer reports in district (and optional taluk)
+        farmer_summary = self.get_farmer_reports_summary(
+            matched_district, season, year, crop=matched_crop, taluk=taluk, village=village
+        )
         n_farmers = farmer_summary["entry_count"]
         reported_acres = farmer_summary["total_reported_acres"]
+        avg_acres = farmer_summary["avg_acres"]
         reported_hectares = farmer_summary["total_reported_hectares"]
+        district_breakdown = self.get_district_acreage_breakdown(
+            crop=matched_crop, season=season, year=year
+        )
 
         # 2. Official District Area
-        official_district = self.get_official_area_metrics(district, "district", season, year)
+        official_district = self.get_official_area_metrics(matched_district, "district", season, year, crop=matched_crop)
 
         # 3. Official State Area (Karnataka)
-        official_state = self.get_official_area_metrics("Karnataka", "state", season, year)
+        official_state = self.get_official_area_metrics("Karnataka", "state", season, year, crop=matched_crop)
 
         # 4. Official National Area (India)
-        official_country = self.get_official_area_metrics("India", "country", season, year)
+        official_country = self.get_official_area_metrics("India", "country", season, year, crop=matched_crop)
 
         # 5. Coverage calculation
         if official_district and official_district["area_acres"] > 0:
@@ -396,13 +618,19 @@ class AreaRepository:
         )
 
         return {
-            "district": district,
+            "crop": matched_crop,
+            "district": matched_district,
+            "taluk": taluk.strip() if taluk else None,
+            "village": village.strip() if village else None,
             "season": season,
             "year": str(year),
             "farmer_reported": {
                 "reported_acres": reported_acres,
+                "avg_acres": avg_acres,
                 "reported_hectares": reported_hectares,
                 "entry_count": n_farmers,
+                "taluk_entry_count": farmer_summary.get("taluk_entry_count"),
+                "taluk_reported_acres": farmer_summary.get("taluk_reported_acres"),
                 "coverage_pct": coverage_pct,
                 "too_few_reports": too_few_reports,
                 "warning_message": (
@@ -411,6 +639,7 @@ class AreaRepository:
                     if too_few_reports else None
                 )
             },
+            "district_breakdown": district_breakdown,
             "district_official": official_district,
             "district_official_available": district_official_available,
             "state_official": official_state,

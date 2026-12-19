@@ -204,10 +204,13 @@ class ModelReportResponse(BaseModel):
 # ---------------------------------------------------------------------------
 
 class AreaReportRequest(BaseModel):
+    crop: str = Field("Onion", description="Crop name from master crops list, e.g. 'Onion', 'Tomato', 'Maize'")
     district: str = Field(..., description="Karnataka district name, e.g. 'Mysuru', 'Gadag', 'Dharwad'")
-    season: str = Field("Kharif", description="'Kharif', 'Late Kharif', 'Rabi', or 'Total'")
+    taluk: str = Field("", description="Karnataka taluk name within the district")
+    village: str = Field("", description="Village or hobli name within the taluk")
+    season: str = Field("Kharif", description="'Kharif', 'Late Kharif', 'Rabi', 'Summer', or 'Total'")
     year: str = Field("2024-25", description="Agricultural year e.g. '2024-25'")
-    acres: float = Field(..., description="Reported onion acreage")
+    acres: float = Field(..., description="Reported crop acreage")
     device_id: str = Field("anonymous_device", description="Device ID (hashed with SHA-256 upon arrival)")
 
     @field_validator("acres")
@@ -224,7 +227,10 @@ class AreaReportResponse(BaseModel):
     status: str = "success"
     action: str = Field(..., description="'created' or 'updated'")
     record_id: int
+    crop: str = "Onion"
     district: str
+    taluk: str = ""
+    village: str = ""
     season: str
     year: str
     reported_acres: float
@@ -252,20 +258,35 @@ class RegionAreaMetric(BaseModel):
     history: List[Dict[str, Any]] = Field(default_factory=list)
 
 
+class DistrictAcreageItem(BaseModel):
+    district: str
+    entry_count: int
+    total_acres: float
+    avg_acres: float
+    predicted_avg_price: Optional[float] = None
+
+
 class FarmerReportedSummary(BaseModel):
     reported_acres: float
+    avg_acres: float = 0.0
     reported_hectares: float
     entry_count: int
+    taluk_entry_count: Optional[int] = None
+    taluk_reported_acres: Optional[float] = None
     coverage_pct: Optional[float] = None
     too_few_reports: bool
     warning_message: Optional[str] = None
 
 
 class AreaSummaryResponse(BaseModel):
+    crop: str = "Onion"
     district: str
+    taluk: Optional[str] = None
+    village: Optional[str] = None
     season: str
     year: str
     farmer_reported: FarmerReportedSummary
+    district_breakdown: List[DistrictAcreageItem] = Field(default_factory=list)
     district_official: Optional[RegionAreaMetric] = None
     district_official_available: bool
     state_official: Optional[RegionAreaMetric] = None
@@ -285,11 +306,19 @@ class SupplyHorizonOutlook(BaseModel):
 
 
 class SupplyPriceOutlookResponse(BaseModel):
+    crop: str = "Onion"
     district: str
+    taluk: Optional[str] = None
+    village: Optional[str] = None
     season: str
     year: str
     supply_signal: str = Field(..., description="'higher', 'normal', or 'lower'")
     supply_summary_sentence: str
+    avg_acres: float = 0.0
+    baseline_avg_price: Optional[float] = None
+    predicted_avg_price: Optional[float] = None
+    price_impact_pct: float = 0.0
+    district_breakdown: List[DistrictAcreageItem] = Field(default_factory=list)
     horizons: List[SupplyHorizonOutlook]
     confidence_badge: str
     confidence_level: str

@@ -212,7 +212,10 @@ export interface AppSettings {
 // ---------------------------------------------------------------------------
 
 export interface AreaReportRequest {
+  crop?: string;
   district: string;
+  taluk?: string;
+  village?: string;
   season: string;
   year: string;
   acres: number;
@@ -223,7 +226,10 @@ export interface AreaReportResponse {
   status: string;
   action: string;
   record_id: number;
+  crop?: string;
   district: string;
+  taluk?: string;
+  village?: string;
   season: string;
   year: string;
   reported_acres: number;
@@ -260,20 +266,35 @@ export interface RegionAreaMetric {
   history: AreaHistoryEntry[];
 }
 
+export interface DistrictAcreageItem {
+  district: string;
+  entry_count: number;
+  total_acres: number;
+  avg_acres: number;
+  predicted_avg_price?: number | null;
+}
+
 export interface FarmerReportedSummary {
   reported_acres: number;
+  avg_acres?: number;
   reported_hectares: number;
   entry_count: number;
+  taluk_entry_count?: number | null;
+  taluk_reported_acres?: number | null;
   coverage_pct: number | null;
   too_few_reports: boolean;
   warning_message: string | null;
 }
 
 export interface AreaSummaryResponse {
+  crop?: string;
   district: string;
+  taluk?: string | null;
+  village?: string | null;
   season: string;
   year: string;
   farmer_reported: FarmerReportedSummary;
+  district_breakdown?: DistrictAcreageItem[];
   district_official: RegionAreaMetric | null;
   district_official_available: boolean;
   state_official: RegionAreaMetric | null;
@@ -294,11 +315,19 @@ export interface SupplyHorizonOutlook {
 }
 
 export interface SupplyPriceOutlookResponse {
+  crop?: string;
   district: string;
+  taluk?: string | null;
+  village?: string | null;
   season: string;
   year: string;
   supply_signal: "higher" | "normal" | "lower";
   supply_summary_sentence: string;
+  avg_acres?: number;
+  baseline_avg_price?: number | null;
+  predicted_avg_price?: number | null;
+  price_impact_pct?: number;
+  district_breakdown?: DistrictAcreageItem[];
   horizons: SupplyHorizonOutlook[];
   confidence_badge: string;
   confidence_level: string;
@@ -313,7 +342,10 @@ export interface OfficerSubmissionRow {
   device_hash: string;
   acres: number;
   hectares: number;
+  crop?: string;
   district: string;
+  taluk?: string;
+  village?: string;
   season: string;
   year: string;
   is_anomaly: boolean;
