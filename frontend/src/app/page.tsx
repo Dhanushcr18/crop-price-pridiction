@@ -101,7 +101,7 @@ export default function HomePage() {
   // Dynamic master data loaded from trained Karnataka backend.
   const [crops, setCrops] = useState<CropInfo[]>(() => defaultCrops as any[]);
   const [districts, setDistricts] = useState<DistrictInfo[]>(() => defaultDistricts as any[]);
-  const [mandis, setMandis] = useState<MandiDetailItem[]>(() => defaultMandis as any[]);
+  const [mandis, setMandis] = useState<MandiDetailItem[]>([]);
   const [masterDataLoaded, setMasterDataLoaded] = useState<boolean>(false);
   const [previewPrice, setPreviewPrice] = useState<TodayPriceResponse | null>(null);
   const [spatialWhereData, setSpatialWhereData] = useState<WhereToSellSpatialResponse | null>(null);
@@ -112,10 +112,7 @@ export default function HomePage() {
     const initial = (defaultCrops as any[]).filter(isTrainedCrop)[0];
     return initial ? (initial.name || initial.name_en || initial.crop_id || "") : "";
   });
-  const [farmerLocation, setFarmerLocation] = useState<string>(() => {
-    const initial = (defaultMandis as any[]).filter(isTrainedMandi)[0];
-    return initial ? (initial.name || initial.name_en || initial.mandi_id || "") : "";
-  });
+  const [farmerLocation, setFarmerLocation] = useState<string>("");
   const [quantity, setQuantity] = useState<number>(30);
   const [storageType, setStorageType] = useState<string>("warehouse");
   const [hasTraderDebt, setHasTraderDebt] = useState<boolean>(false);
@@ -195,35 +192,40 @@ export default function HomePage() {
   useEffect(() => {
     if (!crop) return;
     let cancelled = false;
+    setMandis([]);
+    setFarmerLocation("");
 
-    getMandisFiltered({ crop })
-      .then((mandisRes) => {
+    const loadMandisForCrop = async (attempt: number) => {
+      try {
+        const mandisRes = await getMandisFiltered({ crop });
         if (cancelled) return;
         const trainedMandis = mandisRes.filter(
           (m) => isTrainedMandi(m) && !m.is_quarantined && !m.all_quarantined
         );
         setMandis(trainedMandis);
-        setFarmerLocation((prevLoc) => {
-          const prevLower = prevLoc.toLowerCase();
-          const stillValid = trainedMandis.some((m) => {
-            const name = (m.name || m.name_en || m.mandi_id || "").toLowerCase();
-            return name === prevLower;
-          });
-          if (stillValid) return prevLoc;
-          if (trainedMandis.length === 0) return "";
+        if (trainedMandis.length > 0) {
           const defaultMandi =
             trainedMandis.find((m) => m.tier === "Tier A") ||
             trainedMandis.find((m) => m.tier === "Tier B") ||
             trainedMandis[0];
-          return defaultMandi.name || defaultMandi.name_en || defaultMandi.mandi_id || "";
-        });
+          setFarmerLocation(defaultMandi.name || defaultMandi.name_en || defaultMandi.mandi_id || "");
+        } else {
+          setFarmerLocation("");
+        }
         setMasterDataLoaded(true);
-      })
-      .catch((err) => {
-        if (!cancelled) {
+      } catch (err) {
+        if (cancelled) return;
+        if (attempt < 3) {
+          setTimeout(() => {
+            if (!cancelled) loadMandisForCrop(attempt + 1);
+          }, 2000);
+        } else {
           console.warn("Failed to load mandis for crop:", crop, err);
         }
-      });
+      }
+    };
+
+    loadMandisForCrop(0);
 
     return () => {
       cancelled = true;
@@ -1163,6 +1165,7 @@ export default function HomePage() {
                       variant="primary"
                       size="touch"
                       className={currentStep === 1 ? "w-full" : "w-2/3"}
+                      disabled={currentStep === 2 && !farmerLocation}
                       onClick={() => setCurrentStep((prev) => prev + 1)}
                       type="button"
                     >
@@ -1177,6 +1180,7 @@ export default function HomePage() {
                       variant="primary"
                       size="touch"
                       className="w-2/3"
+                      disabled={!crop || !farmerLocation}
                       onClick={fetchAdvice}
                       type="button"
                     >

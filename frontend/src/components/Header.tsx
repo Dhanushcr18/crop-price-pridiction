@@ -24,7 +24,7 @@ export const Header: React.FC<HeaderProps> = ({
   const [isOnline, setIsOnline] = useState(true);
   const [farmer, setFarmer] = useState<FarmerProfile | null>(null);
 
-  const isSynthetic = health?.is_synthetic ?? true;
+  const isSynthetic = health?.is_synthetic === true;
   const isStale = health?.is_stale ?? false;
   const lastDate = health?.last_data_date ?? "2026-11-03";
 
