@@ -232,11 +232,22 @@ export default function HomePage() {
 
   // Update preview price whenever crop or location changes
   useEffect(() => {
-    if (crop && farmerLocation) {
-      getTodayPrice(crop, farmerLocation)
-        .then((p) => setPreviewPrice(p))
-        .catch((err) => console.warn("Preview price error:", err));
+    if (!crop || !farmerLocation) {
+      setPreviewPrice(null);
+      return;
     }
+    let cancelled = false;
+    setPreviewPrice(null);
+    getTodayPrice(crop, farmerLocation)
+      .then((p) => {
+        if (!cancelled) setPreviewPrice(p);
+      })
+      .catch((err) => {
+        if (!cancelled) console.warn("Preview price error:", err);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [crop, farmerLocation]);
 
   const showToast = (msg: string) => {
@@ -333,7 +344,7 @@ export default function HomePage() {
     try {
       const debtParam = debtChoice === "yes";
 
-      const [todayPriceRes, spatialResInitial, adviceResInitial, forecastRes, whenResInitial] = await Promise.all([
+      const [todayPriceResInitial, spatialResInitial, adviceResInitial, forecastResInitial, whenResInitial] = await Promise.all([
         getTodayPrice(crop, farmerLocation).catch(() => null),
         postWhereToSellSpatial({
           crop: crop,
@@ -346,8 +357,11 @@ export default function HomePage() {
         getWhenToSell(farmerLocation, quantity, storageType, debtParam, crop).catch(() => null),
       ]);
 
-      // Retry any failed decision-support calls once (handles Render cold-start / transient timeouts)
-      const [spatialRes, adviceRes, whenRes] = await Promise.all([
+      // Retry any failed calls once (handles Render cold-start / transient timeouts)
+      const [todayPriceRes, spatialRes, adviceRes, forecastRes, whenRes] = await Promise.all([
+        todayPriceResInitial
+          ? Promise.resolve(todayPriceResInitial)
+          : getTodayPrice(crop, farmerLocation).catch(() => null),
         spatialResInitial
           ? Promise.resolve(spatialResInitial)
           : postWhereToSellSpatial({
@@ -359,6 +373,9 @@ export default function HomePage() {
         adviceResInitial
           ? Promise.resolve(adviceResInitial)
           : getAdvice(farmerLocation, quantity, storageType, debtParam, language, crop).catch(() => null),
+        forecastResInitial
+          ? Promise.resolve(forecastResInitial)
+          : getForecast(farmerLocation, crop).catch(() => null),
         whenResInitial
           ? Promise.resolve(whenResInitial)
           : getWhenToSell(farmerLocation, quantity, storageType, debtParam, crop).catch(() => null),
@@ -366,6 +383,8 @@ export default function HomePage() {
 
       if (todayPriceRes) {
         setPreviewPrice(todayPriceRes);
+      } else {
+        setPreviewPrice(null);
       }
       if (spatialRes) {
         setSpatialWhereData(spatialRes);
