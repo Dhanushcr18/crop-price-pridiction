@@ -346,7 +346,7 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
     setErrorMsg(null);
     try {
       const devId = getDeviceId();
-      const res = await submitAreaReport({
+      const payload = {
         crop: selectedCrop,
         district,
         taluk,
@@ -355,7 +355,26 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
         year,
         acres,
         device_id: devId,
-      });
+      };
+      let res;
+      let lastErr: any;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          res = await submitAreaReport(payload);
+          break;
+        } catch (err: any) {
+          lastErr = err;
+          const isNetworkErr =
+            err instanceof TypeError ||
+            String(err?.message || "").toLowerCase().includes("failed to fetch");
+          if (isNetworkErr && attempt < 2) {
+            await new Promise((r) => setTimeout(r, 2500));
+            continue;
+          }
+          throw err;
+        }
+      }
+      if (!res) throw lastErr || new Error("Could not submit report.");
 
       if (res.action === "updated") {
         setIsDuplicateDetected(true);
