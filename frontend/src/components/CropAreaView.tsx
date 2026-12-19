@@ -43,6 +43,7 @@ import {
   getAreaSummary,
   getSupplyPriceOutlook,
   getOfficerReview,
+  getCrops,
 } from "../lib/api";
 import masterCropsData from "../data/masterCrops.json";
 import karnatakaLocationsData from "../data/karnatakaLocations.json";
@@ -157,6 +158,45 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
   const [priceOutlook, setPriceOutlook] = useState<SupplyPriceOutlookResponse | null>(null);
   const [officerData, setOfficerData] = useState<OfficerReviewResponse | null>(null);
 
+  // Only crops with verified price data available in Karnataka
+  const [availableCrops, setAvailableCrops] = useState<MasterCrop[]>(ALL_CROPS);
+
+  useEffect(() => {
+    let cancelled = false;
+    getCrops()
+      .then((apiCrops) => {
+        if (cancelled || !Array.isArray(apiCrops) || apiCrops.length === 0) return;
+        const mapped: MasterCrop[] = apiCrops.map((c) => {
+          const nameEn = c.name_en || c.name || c.crop_id || "";
+          const localMatch = ALL_CROPS.find(
+            (m) => m.name_en.toLowerCase() === nameEn.toLowerCase()
+          );
+          return {
+            crop_id: c.crop_id || localMatch?.crop_id || nameEn.toLowerCase(),
+            name_en: nameEn,
+            name_kn: c.name_kn || localMatch?.name_kn || nameEn,
+            name_hi: c.name_hi || localMatch?.name_hi || nameEn,
+            category: c.category || localMatch?.category || "other",
+            unit: c.unit || localMatch?.unit || "Quintal",
+          };
+        });
+        setAvailableCrops(mapped);
+        setSelectedCrop((prev) => {
+          if (mapped.some((m) => m.name_en.toLowerCase() === prev.toLowerCase())) {
+            return prev;
+          }
+          const onion = mapped.find((m) => m.name_en.toLowerCase() === "onion");
+          return onion ? onion.name_en : mapped[0].name_en;
+        });
+      })
+      .catch(() => {
+        // Keep fallback masterCropsData if offline
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // UI helpers
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [feedbackVote, setFeedbackVote] = useState<"helpful" | "not-helpful" | null>(null);
@@ -209,7 +249,7 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
 
   const selectedCropObj = useMemo(
     () =>
-      ALL_CROPS.find((c) => c.name_en.toLowerCase() === selectedCrop.toLowerCase()) || {
+      availableCrops.find((c) => c.name_en.toLowerCase() === selectedCrop.toLowerCase()) || {
         crop_id: selectedCrop.toLowerCase(),
         name_en: selectedCrop,
         name_kn: selectedCrop,
@@ -217,7 +257,7 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
         category: "other",
         unit: "Quintal",
       },
-    [selectedCrop]
+    [availableCrops, selectedCrop]
   );
 
   const getDistrictLabel = (d: DistrictLocation) => {
@@ -235,7 +275,7 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
   // Filtered crops
   const filteredCrops = useMemo(() => {
     const q = cropSearch.trim().toLowerCase();
-    return ALL_CROPS.filter((c) => {
+    return availableCrops.filter((c) => {
       const catMatch =
         cropCategory === "all" || c.category.toLowerCase() === cropCategory.toLowerCase();
       if (!catMatch) return false;
@@ -246,13 +286,13 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
         (c.name_hi && c.name_hi.toLowerCase().includes(q))
       );
     });
-  }, [cropSearch, cropCategory]);
+  }, [availableCrops, cropSearch, cropCategory]);
 
   const popularCrops = useMemo(() => {
-    return ALL_CROPS.filter((c) =>
+    return availableCrops.filter((c) =>
       POPULAR_CROP_NAMES.some((p) => c.name_en.toLowerCase() === p.toLowerCase())
     );
-  }, []);
+  }, [availableCrops]);
 
   const getDeviceId = (): string => {
     if (typeof window === "undefined") return "server_device";
@@ -808,7 +848,7 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
                           </span>
                         </h2>
                         <span className="text-xs font-bold text-fsa-green bg-emerald-50 dark:bg-emerald-950/50 px-2.5 py-1 rounded-full">
-                          {ALL_CROPS.length}{" "}
+                          {availableCrops.length}{" "}
                           {language === "kn" ? "ಬೆಳೆಗಳು" : language === "hi" ? "फसलें" : "Crops"}
                         </span>
                       </div>
