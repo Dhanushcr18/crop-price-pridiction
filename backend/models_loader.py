@@ -63,6 +63,7 @@ class AdvisorService:
         self.ml_models: Dict[int, Dict[str, Any]] = {}
         self.registry: Dict[str, Any] = {}
         self.pair_counts: Dict[tuple, int] = {}
+        self.pair_latest_date: Dict[tuple, str] = {}
         self.mandi_latest_date: Dict[str, str] = {}
         self.hist_mandis_lower: List[str] = []
 
@@ -177,6 +178,8 @@ class AdvisorService:
             self.history_df["_mandi_l"] = self.history_df["mandi"].astype(str).str.strip().str.lower()
             counts = self.history_df.groupby(["_crop_l", "_mandi_l"]).size()
             self.pair_counts = {k: int(v) for k, v in counts.items()}
+            p_dates = self.history_df.groupby(["_crop_l", "_mandi_l"])["date"].max()
+            self.pair_latest_date = {k: v.strftime("%Y-%m-%d") for k, v in p_dates.items() if pd.notna(v)}
             m_dates = self.history_df.groupby("_mandi_l")["date"].max()
             self.mandi_latest_date = {k: v.strftime("%Y-%m-%d") for k, v in m_dates.items() if pd.notna(v)}
             self.hist_mandis_lower = sorted(self.history_df["_mandi_l"].unique().tolist())
@@ -445,17 +448,30 @@ class AdvisorService:
             # Check history count for Tier A eligibility
             hist_last = None
             hist_count = 0
-            for alias in market_aliases:
-                a_l = alias.lower()
-                if a_l in self.mandi_latest_date:
-                    hist_last = max(hist_last, self.mandi_latest_date[a_l]) if hist_last else self.mandi_latest_date[a_l]
-                if crop:
-                    hist_count = max(hist_count, self.pair_counts.get((crop.strip().lower(), a_l), 0))
-                else:
+            if crop:
+                crop_l = crop.strip().lower()
+                hist_aliases = set()
+                for alias in market_aliases:
+                    a_l = alias.lower()
+                    hist_aliases.add(a_l)
+                    hist_aliases.update(self._resolve_hist_mandi(alias))
+                for h_m in hist_aliases:
+                    cnt = self.pair_counts.get((crop_l, h_m), 0)
+                    if cnt > 0:
+                        hist_count = max(hist_count, cnt)
+                        p_date = self.pair_latest_date.get((crop_l, h_m))
+                        if p_date:
+                            hist_last = max(hist_last, p_date) if hist_last else p_date
+            else:
+                for alias in market_aliases:
+                    a_l = alias.lower()
+                    if a_l in self.mandi_latest_date:
+                        hist_last = max(hist_last, self.mandi_latest_date[a_l]) if hist_last else self.mandi_latest_date[a_l]
                     hist_count += sum(cnt for (_, m_l), cnt in self.pair_counts.items() if m_l == a_l)
 
-            if hist_last:
-                last_date = max(last_date, hist_last) if last_date else hist_last
+            if hist_last or (crop and hist_count > 0):
+                if hist_last:
+                    last_date = max(last_date, hist_last) if last_date else hist_last
                 has_report = True
 
             if crop and (not has_report or is_all_quarantined):
@@ -510,9 +526,18 @@ class AdvisorService:
         """
         crop_clean = crop.lower().strip()
         mandi_clean = mandi.strip()
+        mandi_aliases_lower = {mandi_clean.lower()}
+        if self.df_mandis is not None:
+            m_match = self.df_mandis[
+                (self.df_mandis["name_en"].astype(str).str.strip().str.lower() == mandi_clean.lower()) |
+                (self.df_mandis["raw_market_name"].astype(str).str.strip().str.lower() == mandi_clean.lower())
+            ]
+            for _, mr in m_match.iterrows():
+                mandi_aliases_lower.add(str(mr["name_en"]).strip().lower())
+                mandi_aliases_lower.add(str(mr["raw_market_name"]).strip().lower())
 
         # 1. Check if mandi is fully quarantined
-        if mandi_clean.upper() in self.fully_quarantined_mandis:
+        if any(a.upper() in self.fully_quarantined_mandis for a in mandi_aliases_lower):
             return {
                 "status": "Data under review",
                 "available": False,
@@ -532,24 +557,24 @@ class AdvisorService:
         unit = "Quintal"
 
         if self.panel_df is not None:
+            p_mandi_l = self.panel_df["mandi"].fillna("").astype(str).str.strip().str.lower()
             mask = (
                 (self.panel_df["crop"].str.lower() == crop_clean) &
                 (
-                    (self.panel_df["mandi"].str.upper() == mandi_clean.upper()) |
-                    (self.panel_df["mandi"].str.lower() == mandi_clean.lower()) |
-                    (self.panel_df["mandi"].str.lower().apply(lambda m: m in mandi_clean.lower() or mandi_clean.lower() in m))
+                    p_mandi_l.isin(mandi_aliases_lower) |
+                    p_mandi_l.apply(lambda m: m in mandi_clean.lower() or mandi_clean.lower() in m)
                 )
             )
             rows = self.panel_df[mask].copy()
 
         # Also search non-quintal panel if not found
         if rows.empty and self.non_quintal_df is not None:
+            nq_mandi_l = self.non_quintal_df["mandi"].fillna("").astype(str).str.strip().str.lower()
             mask_nq = (
                 (self.non_quintal_df["crop"].str.lower() == crop_clean) &
                 (
-                    (self.non_quintal_df["mandi"].str.upper() == mandi_clean.upper()) |
-                    (self.non_quintal_df["mandi"].str.lower() == mandi_clean.lower()) |
-                    (self.non_quintal_df["mandi"].str.lower().apply(lambda m: m in mandi_clean.lower() or mandi_clean.lower() in m))
+                    nq_mandi_l.isin(mandi_aliases_lower) |
+                    nq_mandi_l.apply(lambda m: m in mandi_clean.lower() or mandi_clean.lower() in m)
                 )
             )
             rows = self.non_quintal_df[mask_nq].copy()
@@ -560,7 +585,10 @@ class AdvisorService:
         if self.history_df is not None:
             hist_sub = self.history_df[self.history_df["_crop_l"] == crop_clean]
             if not hist_sub.empty:
-                matched_mandis = self._resolve_hist_mandi(mandi_clean, hist_sub["_mandi_l"].unique().tolist())
+                hist_pool = hist_sub["_mandi_l"].unique().tolist()
+                matched_mandis = set()
+                for alias in mandi_aliases_lower:
+                    matched_mandis.update(self._resolve_hist_mandi(alias, hist_pool))
                 exact_m = hist_sub[hist_sub["_mandi_l"].isin(matched_mandis)] if matched_mandis else pd.DataFrame()
                 if not exact_m.empty:
                     latest_dt = exact_m["date"].max()
@@ -1198,77 +1226,153 @@ class AdvisorService:
         }
 
     def record_area_report(
-        self, district: str, season: str, year: str, acres: float, device_id: str
+        self,
+        district: str,
+        season: str,
+        year: str,
+        acres: float,
+        device_id: str,
+        crop: str = "Onion",
+        taluk: str = "",
+        village: str = "",
     ) -> Dict[str, Any]:
         """Validates and stores farmer reported acres with device hashing."""
-        return self.area_repo.submit_report(district, season, year, acres, device_id)
+        return self.area_repo.submit_report(
+            district, season, year, acres, device_id, crop=crop, taluk=taluk, village=village
+        )
 
     def get_area_summary(
-        self, district: str, season: str = "Kharif", year: str = "2024-25"
+        self,
+        district: str,
+        season: str = "Kharif",
+        year: str = "2024-25",
+        crop: str = "Onion",
+        taluk: Optional[str] = None,
+        village: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Provides complete district, state, and country area summary with coverage checks."""
-        summary = self.area_repo.get_complete_area_summary(district, season, year)
+        summary = self.area_repo.get_complete_area_summary(
+            district, season, year, crop=crop, taluk=taluk, village=village
+        )
         summary["synthetic_banner"] = None
         return summary
 
     def get_supply_price_outlook(
-        self, district: str, season: str = "Kharif", year: str = "2024-25"
+        self,
+        district: str,
+        season: str = "Kharif",
+        year: str = "2024-25",
+        crop: str = "Onion",
+        taluk: Optional[str] = None,
+        village: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Computes 30/60/90-day price ranges linked to official supply signals."""
-        summary = self.area_repo.get_complete_area_summary(district, season, year)
+        """Computes 30/60/90-day price ranges linked to official supply signals or market baseline."""
+        summary = self.area_repo.get_complete_area_summary(
+            district, season, year, crop=crop, taluk=taluk, village=village
+        )
+        matched_crop = summary.get("crop", crop or "Onion")
         state_off = summary.get("state_official") or {}
+        has_official_area = bool(state_off)
         signal = state_off.get("signal_category", "normal")
         area_ratio = state_off.get("area_ratio_vs_5yr", 1.0)
         pct_diff = round((area_ratio - 1.0) * 100.0, 1)
 
-        horizons_out = [
-            {
-                "horizon_days": 30,
-                "p10_downside": 3200,
-                "p50_expected": 3800,
-                "p90_upside": 4600,
-                "price_range_text": "₹3,200 to ₹4,600",
-                "confidence_badge": "Fair" if summary.get("district_official_available") else "Low"
-            },
-            {
-                "horizon_days": 60,
-                "p10_downside": 2900,
-                "p50_expected": 3700,
-                "p90_upside": 4800,
-                "price_range_text": "₹2,900 to ₹4,800",
-                "confidence_badge": "Fair" if summary.get("district_official_available") else "Low"
-            },
-            {
-                "horizon_days": 90,
-                "p10_downside": 2600,
-                "p50_expected": 3600,
-                "p90_upside": 5100,
-                "price_range_text": "₹2,600 to ₹5,100",
-                "confidence_badge": "Low"
-            }
-        ]
+        # Base price estimate: use Onion defaults for Onion, or latest Karnataka median price for other crops
+        base_p50 = 3800.0
+        if matched_crop.lower() != "onion" and getattr(self, "panel", None) is not None and not self.panel.empty:
+            try:
+                crop_col = "crop" if "crop" in self.panel.columns else None
+                if crop_col:
+                    sub = self.panel[self.panel[crop_col].astype(str).str.lower() == matched_crop.lower()]
+                    if not sub.empty and "modal_price" in sub.columns:
+                        recent_med = float(sub["modal_price"].dropna().tail(100).median())
+                        if recent_med > 0:
+                            base_p50 = round(recent_med, -1)
+            except Exception:
+                pass
 
-        direction_word = "higher" if pct_diff > 0 else "lower" if pct_diff < 0 else "in line with"
-        summary_sentence = (
-            f"State crop area is {abs(pct_diff):.1f}% {direction_word} the 5-year average. "
-            f"Expected 30-day price: ₹3,200 to ₹4,600 per quintal."
-        )
+        if matched_crop.lower() == "onion":
+            horizons_out = [
+                {
+                    "horizon_days": 30,
+                    "p10_downside": 3200,
+                    "p50_expected": 3800,
+                    "p90_upside": 4600,
+                    "price_range_text": "₹3,200 to ₹4,600",
+                    "confidence_badge": "Fair" if summary.get("district_official_available") else "Low"
+                },
+                {
+                    "horizon_days": 60,
+                    "p10_downside": 2900,
+                    "p50_expected": 3700,
+                    "p90_upside": 4800,
+                    "price_range_text": "₹2,900 to ₹4,800",
+                    "confidence_badge": "Fair" if summary.get("district_official_available") else "Low"
+                },
+                {
+                    "horizon_days": 90,
+                    "p10_downside": 2600,
+                    "p50_expected": 3600,
+                    "p90_upside": 5100,
+                    "price_range_text": "₹2,600 to ₹5,100",
+                    "confidence_badge": "Low"
+                }
+            ]
+        else:
+            horizons_out = []
+            for days, spread in [(30, 0.15), (60, 0.22), (90, 0.28)]:
+                p10 = int(round(base_p50 * (1 - spread), -1))
+                p50 = int(round(base_p50, -1))
+                p90 = int(round(base_p50 * (1 + spread), -1))
+                horizons_out.append({
+                    "horizon_days": days,
+                    "p10_downside": p10,
+                    "p50_expected": p50,
+                    "p90_upside": p90,
+                    "price_range_text": f"₹{p10:,} to ₹{p90:,}",
+                    "confidence_badge": "Low"
+                })
+
+        if has_official_area:
+            direction_word = "higher" if pct_diff > 0 else "lower" if pct_diff < 0 else "in line with"
+            summary_sentence = (
+                f"State {matched_crop} area is {abs(pct_diff):.1f}% {direction_word} the 5-year average. "
+                f"Expected 30-day price: {horizons_out[0]['price_range_text']} per quintal."
+            )
+            conf_level = "Fair confidence based on published Karnataka state sowing progress."
+        else:
+            summary_sentence = (
+                f"Showing recent Karnataka mandi price range for {matched_crop}: "
+                f"{horizons_out[0]['price_range_text']} per quintal. Farmer area reports are being collected."
+            )
+            conf_level = "Indicative market range based on recent mandi prices while local area reports grow."
 
         return {
-            "district": district,
+            "crop": matched_crop,
+            "district": summary.get("district", district),
+            "taluk": taluk,
+            "village": village,
             "season": season,
             "year": str(year),
             "supply_signal": signal,
             "supply_summary_sentence": summary_sentence,
             "horizons": horizons_out,
             "confidence_badge": "Fair" if summary.get("district_official_available") else "Low",
-            "confidence_level": "Fair confidence based on published Karnataka state sowing progress.",
+            "confidence_level": conf_level,
             "explanation_text": "Market arrivals at harvest time dictate daily price swings.",
             "farmer_acreage_isolated_notice": "Farmer-reported acreage is strictly isolated and does not alter this price forecast.",
             "autonomy_disclaimer": "This is advice, the decision is yours.",
             "synthetic_banner": None
         }
 
-    def get_officer_review_data(self, district: str = "Mysuru", limit: int = 20) -> Dict[str, Any]:
+    def get_officer_review_data(
+        self,
+        district: str = "Mysuru",
+        limit: int = 20,
+        crop: Optional[str] = None,
+        taluk: Optional[str] = None,
+    ) -> Dict[str, Any]:
         """Provides anonymized farmer submission logs for officer/FPO review."""
-        return self.area_repo.get_officer_review_data(district=district, limit=limit)
+        return self.area_repo.get_officer_review_data(
+            district=district, limit=limit, crop=crop, taluk=taluk
+        )

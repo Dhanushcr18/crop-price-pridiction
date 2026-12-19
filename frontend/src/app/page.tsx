@@ -170,14 +170,11 @@ export default function HomePage() {
       .then((h) => setHealth(h))
       .catch((err) => console.warn("Health check error:", err));
 
-    // Load only crop/market choices that have a verified report.
-    Promise.all([getCrops(), getDistricts(), getMandisFiltered(), getCoverageSummary()])
-      .then(([cropsRes, distsRes, mandisRes, covRes]) => {
+    // Load crops, districts, and coverage summary on mount; mandis are loaded per-crop below.
+    Promise.all([getCrops(), getDistricts(), getCoverageSummary()])
+      .then(([cropsRes, distsRes, covRes]) => {
         const trainedCrops = cropsRes.filter(isTrainedCrop);
         const trainedDists = distsRes.filter(isTrainedDistrict);
-        const trainedMandis = mandisRes.filter(
-          (m) => isTrainedMandi(m) && !m.is_quarantined && !m.all_quarantined
-        );
 
         const defaultCrop = trainedCrops[0] || cropsRes[0];
         const defaultCropName = defaultCrop
@@ -186,22 +183,52 @@ export default function HomePage() {
 
         setCrops(trainedCrops);
         setDistricts(trainedDists);
-        setMandis(trainedMandis);
         setCoverageSummary(covRes);
-
         setCrop(defaultCropName);
-        if (trainedMandis.length > 0) {
-          const defaultMandi = trainedMandis.find((m) => m.tier === "Tier A") || trainedMandis.find((m) => m.tier === "Tier B") || trainedMandis[0];
-          setFarmerLocation(defaultMandi.name || defaultMandi.name_en || defaultMandi.mandi_id || "");
-        } else {
-          setFarmerLocation("");
-        }
-        setMasterDataLoaded(true);
       })
       .catch((err) => {
         console.warn("Failed to load master data:", err);
       });
   }, []);
+
+  // Load only mandis that have verified data for the currently selected crop
+  useEffect(() => {
+    if (!crop) return;
+    let cancelled = false;
+
+    getMandisFiltered({ crop })
+      .then((mandisRes) => {
+        if (cancelled) return;
+        const trainedMandis = mandisRes.filter(
+          (m) => isTrainedMandi(m) && !m.is_quarantined && !m.all_quarantined
+        );
+        setMandis(trainedMandis);
+        setFarmerLocation((prevLoc) => {
+          const prevLower = prevLoc.toLowerCase();
+          const stillValid = trainedMandis.some((m) => {
+            const name = (m.name || m.name_en || m.mandi_id || "").toLowerCase();
+            return name === prevLower;
+          });
+          if (stillValid) return prevLoc;
+          if (trainedMandis.length === 0) return "";
+          const defaultMandi =
+            trainedMandis.find((m) => m.tier === "Tier A") ||
+            trainedMandis.find((m) => m.tier === "Tier B") ||
+            trainedMandis[0];
+          return defaultMandi.name || defaultMandi.name_en || defaultMandi.mandi_id || "";
+        });
+        setMasterDataLoaded(true);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          console.warn("Failed to load mandis for crop:", crop, err);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [crop]);
 
   // Update preview price whenever crop or location changes
   useEffect(() => {
