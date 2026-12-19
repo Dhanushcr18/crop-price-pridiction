@@ -32,7 +32,7 @@ async function fetchWithCache<T>(url: string, cacheKey: string, options?: Reques
     const data = await res.json();
     if (typeof window !== "undefined") {
       try {
-        localStorage.setItem(`fsa_v2_cache_${cacheKey}`, JSON.stringify(data));
+        localStorage.setItem(`fsa_v3_cache_${cacheKey}`, JSON.stringify(data));
       } catch {
         // quota exceeded or private mode
       }
@@ -40,7 +40,7 @@ async function fetchWithCache<T>(url: string, cacheKey: string, options?: Reques
     return data;
   } catch (err) {
     if (typeof window !== "undefined") {
-      const cached = localStorage.getItem(`fsa_v2_cache_${cacheKey}`);
+      const cached = localStorage.getItem(`fsa_v3_cache_${cacheKey}`);
       if (cached) {
         console.warn(`Network unavailable, returning cached offline response for ${cacheKey}`);
         return JSON.parse(cached);
@@ -160,32 +160,47 @@ export async function submitAreaReport(req: AreaReportRequest): Promise<AreaRepo
 export async function getAreaSummary(
   district: string = "Mysuru",
   season: string = "Kharif",
-  year: string = "2024-25"
+  year: string = "2024-25",
+  crop: string = "Onion",
+  taluk?: string,
+  village?: string
 ): Promise<AreaSummaryResponse> {
-  const query = `district=${encodeURIComponent(district)}&season=${encodeURIComponent(season)}&year=${encodeURIComponent(year)}`;
+  const params = new URLSearchParams({ district, season, year, crop });
+  if (taluk) params.set("taluk", taluk);
+  if (village) params.set("village", village);
   return fetchWithCache<AreaSummaryResponse>(
-    `${API_BASE}/api/area-summary?${query}`,
-    `area_summary_${district}_${season}_${year}`
+    `${API_BASE}/api/area-summary?${params.toString()}`,
+    `area_summary_${crop}_${district}_${taluk || ""}_${season}_${year}`
   );
 }
 
 export async function getSupplyPriceOutlook(
   district: string = "Mysuru",
   season: string = "Kharif",
-  year: string = "2024-25"
+  year: string = "2024-25",
+  crop: string = "Onion",
+  taluk?: string,
+  village?: string
 ): Promise<SupplyPriceOutlookResponse> {
-  const query = `district=${encodeURIComponent(district)}&season=${encodeURIComponent(season)}&year=${encodeURIComponent(year)}`;
+  const params = new URLSearchParams({ district, season, year, crop });
+  if (taluk) params.set("taluk", taluk);
+  if (village) params.set("village", village);
   return fetchWithCache<SupplyPriceOutlookResponse>(
-    `${API_BASE}/api/supply-price-outlook?${query}`,
-    `supply_outlook_${district}_${season}_${year}`
+    `${API_BASE}/api/supply-price-outlook?${params.toString()}`,
+    `supply_outlook_${crop}_${district}_${taluk || ""}_${season}_${year}`
   );
 }
 
 export async function getOfficerReview(
   district: string = "Mysuru",
-  limit: number = 20
+  limit: number = 20,
+  crop?: string,
+  taluk?: string
 ): Promise<any> {
-  const res = await fetch(`${API_BASE}/api/area-reports/officer-review?district=${encodeURIComponent(district)}&limit=${limit}`);
+  const params = new URLSearchParams({ district, limit: String(limit) });
+  if (crop) params.set("crop", crop);
+  if (taluk) params.set("taluk", taluk);
+  const res = await fetch(`${API_BASE}/api/area-reports/officer-review?${params.toString()}`);
   if (!res.ok) {
     throw new Error(`Failed to fetch officer review: ${res.statusText}`);
   }
