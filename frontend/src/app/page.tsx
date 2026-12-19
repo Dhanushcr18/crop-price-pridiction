@@ -333,7 +333,7 @@ export default function HomePage() {
     try {
       const debtParam = debtChoice === "yes";
 
-      const [todayPriceRes, spatialRes, adviceRes, forecastRes, whereRes, whenRes] = await Promise.all([
+      const [todayPriceRes, spatialResInitial, adviceResInitial, forecastRes, whenResInitial] = await Promise.all([
         getTodayPrice(crop, farmerLocation).catch(() => null),
         postWhereToSellSpatial({
           crop: crop,
@@ -343,8 +343,25 @@ export default function HomePage() {
         }).catch(() => null),
         getAdvice(farmerLocation, quantity, storageType, debtParam, language, crop).catch(() => null),
         getForecast(farmerLocation, crop).catch(() => null),
-        getWhereToSell(farmerLocation, quantity, 7, crop).catch(() => null),
         getWhenToSell(farmerLocation, quantity, storageType, debtParam, crop).catch(() => null),
+      ]);
+
+      // Retry any failed decision-support calls once (handles Render cold-start / transient timeouts)
+      const [spatialRes, adviceRes, whenRes] = await Promise.all([
+        spatialResInitial
+          ? Promise.resolve(spatialResInitial)
+          : postWhereToSellSpatial({
+              crop: crop,
+              farmerLocation: farmerLocation,
+              quantityQuintals: quantity,
+              radiusKm: 150
+            }).catch(() => null),
+        adviceResInitial
+          ? Promise.resolve(adviceResInitial)
+          : getAdvice(farmerLocation, quantity, storageType, debtParam, language, crop).catch(() => null),
+        whenResInitial
+          ? Promise.resolve(whenResInitial)
+          : getWhenToSell(farmerLocation, quantity, storageType, debtParam, crop).catch(() => null),
       ]);
 
       if (todayPriceRes) {
@@ -354,11 +371,12 @@ export default function HomePage() {
         setSpatialWhereData(spatialRes);
       }
 
-      // Safe fallbacks to guarantee UI always renders without blank screen
-      let resolvedWhere: WhereToSellResponse | null =
-        whereRes && Array.isArray((whereRes as any).ranked_mandis) ? whereRes : null;
-      if (!resolvedWhere && spatialRes?.results) {
+      // Map spatial results into WhereToSellResponse
+      let resolvedWhere: WhereToSellResponse | null = null;
+      if (spatialRes?.results && spatialRes.results.length > 0) {
         const localRow = spatialRes.results.find((r) => r.is_local);
+        const fallbackSpot = todayPriceRes?.headline_price?.modal_price || forecastRes?.spot_price_today || 0;
+        const fallbackMin = todayPriceRes?.headline_price?.min_price || fallbackSpot;
         resolvedWhere = {
           farmer_location: farmerLocation,
           quantity_quintals: quantity,
@@ -380,8 +398,8 @@ export default function HomePage() {
             fees_and_commission_per_qtl: r.fees_and_commission_per_qtl,
             shrinkage_loss_per_qtl: r.transit_shrinkage_per_qtl,
           })),
-          local_mandi_net_p10: localRow?.net_price_min || (todayPriceRes?.headline_price?.min_price ? Math.round(todayPriceRes.headline_price.min_price * 0.965 - 12) : 0),
-          local_mandi_net_p50: localRow?.net_price_modal || (todayPriceRes?.headline_price?.modal_price ? Math.round(todayPriceRes.headline_price.modal_price * 0.965 - 12) : 0),
+          local_mandi_net_p10: localRow?.net_price_min || (fallbackMin ? Math.round(fallbackMin * 0.965 - 12) : 0),
+          local_mandi_net_p50: localRow?.net_price_modal || (fallbackSpot ? Math.round(fallbackSpot * 0.965 - 12) : 0),
           provenance: "real",
           is_synthetic: false,
           disclaimer: "This is advice, the decision is yours.",
