@@ -47,6 +47,11 @@ import {
   getOfficerReview,
   getCrops,
 } from "../lib/api";
+import {
+  fetchPostOfficesByName,
+  fetchVillagesByPincode,
+  IndiaPostOffice,
+} from "../lib/indiaPost";
 import masterCropsData from "../data/masterCrops.json";
 import karnatakaLocationsData from "../data/karnatakaLocations.json";
 
@@ -145,6 +150,13 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
 
   const [district, setDistrict] = useState<string>("Mysuru");
   const [taluk, setTaluk] = useState<string>("Mysuru");
+  const [postOfficeQuery, setPostOfficeQuery] = useState<string>("");
+  const [postOptions, setPostOptions] = useState<IndiaPostOffice[]>([]);
+  const [selectedPost, setSelectedPost] = useState<IndiaPostOffice | null>(null);
+  const [postVillages, setPostVillages] = useState<IndiaPostOffice[]>([]);
+  const [loadingPosts, setLoadingPosts] = useState<boolean>(false);
+  const [loadingVillages, setLoadingVillages] = useState<boolean>(false);
+  const [postError, setPostError] = useState<string | null>(null);
   const [village, setVillage] = useState<string>("");
   const [season, setSeason] = useState<string>("Kharif");
   const [year, setYear] = useState<string>("2024-25");
@@ -225,6 +237,122 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
     [currentTalukObj]
   );
 
+  // Auto-load Post Offices / PIN codes when district or taluk changes
+  useEffect(() => {
+    if (!taluk) {
+      setPostOptions([]);
+      setSelectedPost(null);
+      setPostVillages([]);
+      return;
+    }
+    let cancelled = false;
+    setLoadingPosts(true);
+    setPostError(null);
+    setSelectedPost(null);
+    setPostVillages([]);
+
+    const seedNames = [taluk, ...availableVillages.slice(0, 6)];
+    Promise.all(seedNames.map((n) => fetchPostOfficesByName(n, district).catch(() => [])))
+      .then((batches) => {
+        if (cancelled) return;
+        const seenPin = new Set<string>();
+        const deduped: IndiaPostOffice[] = [];
+        for (const list of batches) {
+          for (const po of list) {
+            if (!seenPin.has(po.pincode)) {
+              seenPin.add(po.pincode);
+              deduped.push(po);
+            }
+          }
+        }
+        deduped.sort((a, b) => a.name.localeCompare(b.name));
+        setPostOptions(deduped);
+        // Auto-select post office matching taluk name if found
+        const exactMatch =
+          deduped.find((po) => po.name.toLowerCase() === taluk.toLowerCase()) ||
+          deduped[0] ||
+          null;
+        if (exactMatch) {
+          setSelectedPost(exactMatch);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setPostError("Could not load post offices right now.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingPosts(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [district, taluk, availableVillages]);
+
+  // Load ALL villages / branch post offices under the selected Post / PIN code
+  useEffect(() => {
+    if (!selectedPost?.pincode) {
+      setPostVillages([]);
+      return;
+    }
+    let cancelled = false;
+    setLoadingVillages(true);
+    fetchVillagesByPincode(selectedPost.pincode)
+      .then((list) => {
+        if (!cancelled) {
+          setPostVillages(list);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setPostVillages([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingVillages(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedPost]);
+
+  const handleSearchPost = async () => {
+    const q = postOfficeQuery.trim();
+    if (q.length < 2) return;
+    setLoadingPosts(true);
+    setPostError(null);
+    try {
+      const results = await fetchPostOfficesByName(q, district);
+      if (results.length === 0) {
+        setPostError(
+          language === "kn"
+            ? `"${q}" ಗೆ ಯಾವುದೇ ಪೋಸ್ಟ್ ಆಫೀಸ್ ಕಂಡುಬಂದಿಲ್ಲ`
+            : language === "hi"
+            ? `"${q}" के लिए कोई डाकघर नहीं मिला`
+            : `No Karnataka post office found for "${q}".`
+        );
+      } else {
+        setPostOptions((prev) => {
+          const map = new Map<string, IndiaPostOffice>();
+          [...results, ...prev].forEach((p) => {
+            if (!map.has(p.pincode)) map.set(p.pincode, p);
+          });
+          return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
+        });
+        setSelectedPost(results[0]);
+      }
+    } catch {
+      setPostError("Could not reach India Post service. Please try again.");
+    } finally {
+      setLoadingPosts(false);
+    }
+  };
+
+  // Combined villages list: all villages under selected Post first, fallback to taluk list
+  const displayedVillageNames = useMemo(() => {
+    if (postVillages.length > 0) {
+      return postVillages.map((v) => v.name);
+    }
+    return availableVillages;
+  }, [postVillages, availableVillages]);
+
   // Keep taluk valid when district changes
   const handleDistrictChange = (newDist: string) => {
     setDistrict(newDist);
@@ -234,11 +362,17 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
     } else {
       setTaluk("");
     }
+    setPostOfficeQuery("");
+    setSelectedPost(null);
+    setPostVillages([]);
     setVillage("");
   };
 
   const handleTalukChange = (newTaluk: string) => {
     setTaluk(newTaluk);
+    setPostOfficeQuery("");
+    setSelectedPost(null);
+    setPostVillages([]);
     setVillage("");
   };
 
@@ -1081,21 +1215,116 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
                         </div>
                       </div>
 
-                      {/* Village / Grama (Quick chips + Free-text for ANY village) */}
+                      {/* Post Office / PIN Code Selector */}
                       <div className="space-y-2">
-                        <label
-                          htmlFor="villageInput"
-                          className="font-bold text-sm text-stone-800 dark:text-stone-100 block"
-                        >
-                          {language === "kn"
-                            ? "3. ನಿಮ್ಮ ಗ್ರಾಮ / ಹಳ್ಳಿ (ಆರಿಸಿ ಅಥವಾ ಟೈಪ್ ಮಾಡಿ)"
-                            : language === "hi"
-                            ? "3. आपका गाँव (चुनें या नाम लिखें)"
-                            : "3. Your Village / Grama (Tap or type any village)"}
-                        </label>
-                        {availableVillages.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5">
-                            {availableVillages.map((v) => (
+                        <div className="flex items-center justify-between gap-2">
+                          <label
+                            htmlFor="postOfficeSelect"
+                            className="font-bold text-sm text-stone-800 dark:text-stone-100 block"
+                          >
+                            {language === "kn"
+                              ? "3. ಪೋಸ್ಟ್ ಆಫೀಸ್ / ಪಿನ್ ಕೋಡ್ (Post)"
+                              : language === "hi"
+                              ? "3. डाकघर / पिन कोड (Post)"
+                              : "3. Post Office / PIN Code"}
+                          </label>
+                          <span className="text-[11px] font-bold text-stone-500">
+                            {loadingPosts
+                              ? "Loading..."
+                              : `${postOptions.length} ${postOptions.length === 1 ? "Post" : "Posts"}`}
+                          </span>
+                        </div>
+
+                        {postOptions.length > 0 && (
+                          <div className="relative">
+                            <select
+                              id="postOfficeSelect"
+                              data-testid="area-post-select"
+                              value={selectedPost?.pincode || ""}
+                              onChange={(e) => {
+                                const found = postOptions.find(
+                                  (p) => p.pincode === e.target.value
+                                );
+                                setSelectedPost(found || null);
+                                setVillage("");
+                              }}
+                              className="w-full appearance-none px-4 py-3.5 rounded-2xl border-2 border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-sm sm:text-base font-bold text-stone-900 dark:text-stone-100 focus:border-fsa-green focus:outline-none pr-10"
+                            >
+                              {postOptions.map((po) => (
+                                <option key={`${po.name}-${po.pincode}`} value={po.pincode}>
+                                  {po.name} — {po.pincode} ({po.district})
+                                </option>
+                              ))}
+                            </select>
+                            <ChevronDown className="w-5 h-5 absolute right-4 top-1/2 -translate-y-1/2 text-stone-500 pointer-events-none" />
+                          </div>
+                        )}
+
+                        <div className="flex gap-2">
+                          <input
+                            data-testid="area-post-search"
+                            type="text"
+                            value={postOfficeQuery}
+                            onChange={(e) => setPostOfficeQuery(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                handleSearchPost();
+                              }
+                            }}
+                            placeholder={
+                              language === "kn"
+                                ? "ಪೋಸ್ಟ್ ಹೆಸರು ಅಥವಾ 6 ಅಂಕಿಯ ಪಿನ್ ಕೋಡ್ ಹುಡುಕಿ..."
+                                : language === "hi"
+                                ? "पोस्ट का नाम या 6 अंकों का पिन कोड खोजें..."
+                                : "Search any Post name or 6-digit PIN code (e.g. 577548)..."
+                            }
+                            className="flex-1 px-4 py-2.5 rounded-2xl border-2 border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-xs sm:text-sm font-semibold focus:border-fsa-green focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            onClick={handleSearchPost}
+                            disabled={loadingPosts}
+                            className="px-4 py-2.5 rounded-2xl bg-fsa-green text-white text-xs sm:text-sm font-bold hover:opacity-95 disabled:opacity-60 flex items-center gap-1.5 shrink-0"
+                          >
+                            <Search className="w-4 h-4" />
+                            <span>
+                              {language === "kn" ? "ಹುಡುಕಿ" : language === "hi" ? "खोजें" : "Find"}
+                            </span>
+                          </button>
+                        </div>
+
+                        {postError && (
+                          <p className="text-xs font-semibold text-amber-700 dark:text-amber-400">
+                            {postError}
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Village / Grama (ALL villages under selected Post + Free-text) */}
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <label
+                            htmlFor="villageInput"
+                            className="font-bold text-sm text-stone-800 dark:text-stone-100 block"
+                          >
+                            {language === "kn"
+                              ? "4. ನಿಮ್ಮ ಗ್ರಾಮ / ಹಳ್ಳಿ (ಆರಿಸಿ ಅಥವಾ ಟೈಪ್ ಮಾಡಿ)"
+                              : language === "hi"
+                              ? "4. आपका गाँव (चुनें या नाम लिखें)"
+                              : "4. Your Village / Grama (Tap or type any village)"}
+                          </label>
+                          <span className="text-[11px] font-bold text-fsa-green dark:text-emerald-400">
+                            {loadingVillages
+                              ? "Loading villages..."
+                              : selectedPost
+                              ? `${displayedVillageNames.length} villages • ${selectedPost.pincode}`
+                              : `${displayedVillageNames.length} villages`}
+                          </span>
+                        </div>
+                        {displayedVillageNames.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5 max-h-48 overflow-y-auto p-1">
+                            {displayedVillageNames.map((v) => (
                               <button
                                 key={v}
                                 type="button"
@@ -1132,10 +1361,10 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
                       <div className="space-y-2">
                         <label className="font-bold text-sm text-stone-800 dark:text-stone-100 block">
                           {language === "kn"
-                            ? "4. ಹಂಗಾಮು (ಬೆಳೆ ಸಮಯ)"
+                            ? "5. ಹಂಗಾಮು (ಬೆಳೆ ಸಮಯ)"
                             : language === "hi"
-                            ? "4. बुवाई का मौसम"
-                            : "4. Sowing Season"}
+                            ? "5. बुवाई का मौसम"
+                            : "5. Sowing Season"}
                         </label>
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                           {SEASON_CARDS.map((sc) => {

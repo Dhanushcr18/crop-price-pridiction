@@ -20,6 +20,11 @@ import {
 } from "lucide-react";
 import { Language, CropAreaOverviewResponse } from "../types/api";
 import { getAreaOverview } from "../lib/api";
+import {
+  fetchPostOfficesByName,
+  fetchVillagesByPincode,
+  IndiaPostOffice,
+} from "../lib/indiaPost";
 import { getCropIconComponent } from "./ui/Icons";
 import masterCropsData from "../data/masterCrops.json";
 import karnatakaLocationsData from "../data/karnatakaLocations.json";
@@ -90,6 +95,9 @@ export const CropAreaOverview: React.FC<CropAreaOverviewProps> = ({
 }) => {
   const [district, setDistrict] = useState<string>("All");
   const [taluk, setTaluk] = useState<string>("All");
+  const [postOptions, setPostOptions] = useState<IndiaPostOffice[]>([]);
+  const [selectedPostPin, setSelectedPostPin] = useState<string>("All");
+  const [postVillages, setPostVillages] = useState<IndiaPostOffice[]>([]);
   const [village, setVillage] = useState<string>("All");
   const [season, setSeason] = useState<string>("All");
   const [year, setYear] = useState<string>("All");
@@ -139,6 +147,58 @@ export const CropAreaOverview: React.FC<CropAreaOverviewProps> = ({
 
   const availableTaluks = useMemo(() => currentDistrictObj?.taluks || [], [currentDistrictObj]);
 
+  // Auto-load Post Offices when district & taluk are selected
+  useEffect(() => {
+    if (district === "All" || taluk === "All") {
+      setPostOptions([]);
+      setSelectedPostPin("All");
+      setPostVillages([]);
+      return;
+    }
+    let cancelled = false;
+    const tkObj = availableTaluks.find((tk) => tk.name_en.toLowerCase() === taluk.toLowerCase());
+    const seedNames = [taluk, ...(tkObj?.villages || []).slice(0, 6)];
+    Promise.all(seedNames.map((n) => fetchPostOfficesByName(n, district).catch(() => []))).then(
+      (batches) => {
+        if (cancelled) return;
+        const seen = new Set<string>();
+        const deduped: IndiaPostOffice[] = [];
+        for (const list of batches) {
+          for (const po of list) {
+            if (!seen.has(po.pincode)) {
+              seen.add(po.pincode);
+              deduped.push(po);
+            }
+          }
+        }
+        deduped.sort((a, b) => a.name.localeCompare(b.name));
+        setPostOptions(deduped);
+      }
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [district, taluk, availableTaluks]);
+
+  // Load all villages under selected Post Office PIN
+  useEffect(() => {
+    if (selectedPostPin === "All") {
+      setPostVillages([]);
+      return;
+    }
+    let cancelled = false;
+    fetchVillagesByPincode(selectedPostPin)
+      .then((list) => {
+        if (!cancelled) setPostVillages(list);
+      })
+      .catch(() => {
+        if (!cancelled) setPostVillages([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedPostPin]);
+
   // Combine villages from karnatakaLocations.json AND any reported village returned by backend
   const availableVillages = useMemo(() => {
     const set = new Set<string>();
@@ -169,29 +229,45 @@ export const CropAreaOverview: React.FC<CropAreaOverviewProps> = ({
       }
     });
 
+    // Add all villages from the selected Post Office PIN (India Post)
+    postVillages.forEach((pv) => {
+      const key = pv.name.toLowerCase();
+      if (!set.has(key)) {
+        set.add(key);
+        const rep = reportedMap.get(key);
+        list.push({
+          name: pv.name,
+          reportCount: rep?.reportCount || 0,
+          totalAcres: rep?.totalAcres || 0,
+        });
+      }
+    });
+
     // Add static master villages for the selected taluk (or all taluks in the district)
     const taluksToScan =
       taluk !== "All"
         ? availableTaluks.filter((tk) => tk.name_en.toLowerCase() === taluk.toLowerCase())
         : availableTaluks;
 
-    taluksToScan.forEach((tk) => {
-      tk.villages.forEach((vName) => {
-        const key = vName.toLowerCase();
-        if (!set.has(key)) {
-          set.add(key);
-          const rep = reportedMap.get(key);
-          list.push({
-            name: vName,
-            reportCount: rep?.reportCount || 0,
-            totalAcres: rep?.totalAcres || 0,
-          });
-        }
+    if (selectedPostPin === "All") {
+      taluksToScan.forEach((tk) => {
+        tk.villages.forEach((vName) => {
+          const key = vName.toLowerCase();
+          if (!set.has(key)) {
+            set.add(key);
+            const rep = reportedMap.get(key);
+            list.push({
+              name: vName,
+              reportCount: rep?.reportCount || 0,
+              totalAcres: rep?.totalAcres || 0,
+            });
+          }
+        });
       });
-    });
+    }
 
     return list;
-  }, [availableTaluks, taluk, data]);
+  }, [availableTaluks, taluk, data, postVillages, selectedPostPin]);
 
   const getCropMeta = (cropName: string): MasterCrop | undefined => {
     return ALL_CROPS.find((c) => c.name_en.toLowerCase() === cropName.toLowerCase());
@@ -214,17 +290,23 @@ export const CropAreaOverview: React.FC<CropAreaOverviewProps> = ({
   const handleDistrictChange = (newDist: string) => {
     setDistrict(newDist);
     setTaluk("All");
+    setSelectedPostPin("All");
+    setPostVillages([]);
     setVillage("All");
   };
 
   const handleTalukChange = (newTaluk: string) => {
     setTaluk(newTaluk);
+    setSelectedPostPin("All");
+    setPostVillages([]);
     setVillage("All");
   };
 
   const handleResetFilters = () => {
     setDistrict("All");
     setTaluk("All");
+    setSelectedPostPin("All");
+    setPostVillages([]);
     setVillage("All");
     setSeason("All");
     setYear("All");
@@ -435,7 +517,7 @@ export const CropAreaOverview: React.FC<CropAreaOverviewProps> = ({
           )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
           {/* District */}
           <div className="space-y-1">
             <label className="text-[11px] font-bold text-ink-muted dark:text-ink-muted-dark uppercase tracking-wide">
@@ -492,6 +574,36 @@ export const CropAreaOverview: React.FC<CropAreaOverviewProps> = ({
                     : language === "hi"
                     ? `${tk.name_hi} (${tk.name_en})`
                     : tk.name_en}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Post Office / PIN */}
+          <div className="space-y-1">
+            <label className="text-[11px] font-bold text-ink-muted dark:text-ink-muted-dark uppercase tracking-wide">
+              {language === "kn" ? "ಪೋಸ್ಟ್ / ಪಿನ್" : language === "hi" ? "पोस्ट / पिन" : "Post Office"}
+            </label>
+            <select
+              data-testid="overview-post-select"
+              value={selectedPostPin}
+              onChange={(e) => {
+                setSelectedPostPin(e.target.value);
+                setVillage("All");
+              }}
+              disabled={taluk === "All" || postOptions.length === 0}
+              className="w-full h-11 px-3 rounded-xl border border-divider dark:border-divider-dark bg-cream/60 dark:bg-surface-low-dark text-sm font-semibold text-ink dark:text-ink-dark focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <option value="All">
+                {language === "kn"
+                  ? "ಎಲ್ಲಾ ಪೋಸ್ಟ್‌ಗಳು"
+                  : language === "hi"
+                  ? "सभी पोस्ट"
+                  : "All Posts"}
+              </option>
+              {postOptions.map((po) => (
+                <option key={`${po.name}-${po.pincode}`} value={po.pincode}>
+                  {po.name} ({po.pincode})
                 </option>
               ))}
             </select>
