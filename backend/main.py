@@ -58,21 +58,36 @@ logging.basicConfig(
 )
 logger = logging.getLogger("farmer_advisor.api")
 
-# Rate limiting settings (in-memory token bucket/counter)
+# Rate limiting settings (in-memory sliding window with memory cap)
 RATE_LIMIT_REQUESTS = 120
+AUTH_RATE_LIMIT_REQUESTS = 15
+SYNC_RATE_LIMIT_REQUESTS = 3
 RATE_LIMIT_WINDOW_SECONDS = 60
+MAX_TRACKED_CLIENTS = 5000
 client_request_history: Dict[str, List[float]] = defaultdict(list)
 
 
-def check_rate_limit(client_ip: str) -> bool:
+def _get_client_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for", "")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+def check_rate_limit(bucket_key: str, limit: int = RATE_LIMIT_REQUESTS) -> bool:
     """Returns True if within rate limit, False if rate exceeded."""
     now = time.time()
     cutoff = now - RATE_LIMIT_WINDOW_SECONDS
-    # Clean old requests
-    client_request_history[client_ip] = [t for t in client_request_history[client_ip] if t > cutoff]
-    if len(client_request_history[client_ip]) >= RATE_LIMIT_REQUESTS:
+    if len(client_request_history) > MAX_TRACKED_CLIENTS:
+        stale_keys = [k for k, ts_list in client_request_history.items() if not ts_list or ts_list[-1] <= cutoff]
+        for k in stale_keys:
+            client_request_history.pop(k, None)
+    history = [t for t in client_request_history[bucket_key] if t > cutoff]
+    if len(history) >= limit:
+        client_request_history[bucket_key] = history
         return False
-    client_request_history[client_ip].append(now)
+    history.append(now)
+    client_request_history[bucket_key] = history
     return True
 
 
@@ -100,24 +115,47 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-# Enable CORS for frontend clients
+# Enable CORS for trusted frontend origins only
+_default_origins = [
+    "https://crop-price-pridiction.vercel.app",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+]
+_env_origins = [o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o.strip()]
+ALLOWED_ORIGINS = list(dict.fromkeys(_default_origins + _env_origins))
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=ALLOWED_ORIGINS,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 
 @app.middleware("http")
 async def rate_limit_and_logging_middleware(request: Request, call_next):
-    """Rate limits incoming requests and logs execution time."""
-    client_ip = request.client.host if request.client else "unknown"
-    
-    # Don't rate limit health checks
-    if request.url.path not in ["/api/health", "/docs", "/openapi.json"]:
-        if not check_rate_limit(client_ip):
+    """Rate limits incoming requests, attaches security headers, and logs execution time."""
+    client_ip = _get_client_ip(request)
+    path = request.url.path
+
+    # Apply endpoint-specific rate limits
+    if path not in ["/api/health", "/docs", "/openapi.json"]:
+        if path in ["/api/auth/login", "/api/auth/register"]:
+            if not check_rate_limit(f"auth:{client_ip}", AUTH_RATE_LIMIT_REQUESTS):
+                logger.warning(f"Auth rate limit exceeded for client: {client_ip}")
+                return JSONResponse(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    content={"detail": "Too many authentication attempts. Please try again shortly."}
+                )
+        elif path == "/api/prices/sync":
+            if not check_rate_limit(f"sync:{client_ip}", SYNC_RATE_LIMIT_REQUESTS):
+                logger.warning(f"Sync rate limit exceeded for client: {client_ip}")
+                return JSONResponse(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    content={"detail": "Sync rate limit exceeded. Please wait a minute before retrying."}
+                )
+        elif not check_rate_limit(f"api:{client_ip}", RATE_LIMIT_REQUESTS):
             logger.warning(f"Rate limit exceeded for client: {client_ip}")
             return JSONResponse(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
@@ -127,8 +165,12 @@ async def rate_limit_and_logging_middleware(request: Request, call_next):
     start_time = time.time()
     try:
         response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["Permissions-Policy"] = "camera=(), microphone=(self), geolocation=(self)"
         duration_ms = (time.time() - start_time) * 1000
-        logger.info(f"{request.method} {request.url.path} -> {response.status_code} ({duration_ms:.1f}ms)")
+        logger.info(f"{request.method} {path} -> {response.status_code} ({duration_ms:.1f}ms)")
         return response
     except Exception as exc:
         duration_ms = (time.time() - start_time) * 1000
@@ -351,7 +393,7 @@ def get_supply_price_outlook(
 @app.get("/api/area-reports/officer-review", tags=["Crop Area"])
 def get_officer_review(
     district: str = Query("Mysuru", description="Karnataka district name"),
-    limit: int = Query(20, description="Max submissions to return"),
+    limit: int = Query(20, ge=1, le=200, description="Max submissions to return"),
     crop: Optional[str] = Query(None, description="Optional crop filter"),
     taluk: Optional[str] = Query(None, description="Optional taluk filter"),
 ):

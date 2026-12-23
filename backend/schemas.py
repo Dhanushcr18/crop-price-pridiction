@@ -417,12 +417,12 @@ class TodayPriceResponse(BaseModel):
 
 
 class WhereToSellSpatialRequest(BaseModel):
-    crop: str
-    farmer_location: Optional[str] = None
-    lat: Optional[float] = None
-    lon: Optional[float] = None
-    quantity_quintals: float = 30.0
-    radius_km: float = 100.0
+    crop: str = Field(..., min_length=1, max_length=100)
+    farmer_location: Optional[str] = Field(None, max_length=120)
+    lat: Optional[float] = Field(None, ge=-90.0, le=90.0)
+    lon: Optional[float] = Field(None, ge=-180.0, le=180.0)
+    quantity_quintals: float = Field(30.0, gt=0, le=10000.0)
+    radius_km: float = Field(100.0, gt=0, le=500.0)
 
 
 class CoverageSummaryResponse(BaseModel):
@@ -436,16 +436,16 @@ class CoverageSummaryResponse(BaseModel):
 
 
 class FarmerRegisterRequest(BaseModel):
-    name: str
-    phone: str
-    pin: str
-    default_mandi: Optional[str] = None
-    default_crop: Optional[str] = None
+    name: str = Field(..., min_length=2, max_length=100)
+    phone: str = Field(..., min_length=10, max_length=20)
+    pin: str = Field(..., min_length=4, max_length=64)
+    default_mandi: Optional[str] = Field(None, max_length=100)
+    default_crop: Optional[str] = Field(None, max_length=100)
 
 
 class FarmerLoginRequest(BaseModel):
-    phone: str
-    pin: str
+    phone: str = Field(..., min_length=10, max_length=20)
+    pin: str = Field(..., min_length=1, max_length=64)
 
 
 class FarmerProfile(BaseModel):

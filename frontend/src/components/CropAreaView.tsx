@@ -661,15 +661,30 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
       s.is_anomaly ? "YES" : "NO",
       s.created_at,
     ]);
-    const csvContent =
-      "data:text/csv;charset=utf-8," +
-      [headers.join(","), ...rows.map((e) => e.join(","))].join("\n");
+    const escapeCsvCell = (val: unknown): string => {
+      let s = String(val ?? "");
+      // Neutralize spreadsheet formula injection (CSV Injection)
+      if (/^[=+\-@\t\r]/.test(s)) {
+        s = `'${s}`;
+      }
+      return `"${s.replace(/"/g, '""')}"`;
+    };
+    const csvContent = [
+      headers.map(escapeCsvCell).join(","),
+      ...rows.map((r) => r.map(escapeCsvCell).join(",")),
+    ].join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    link.setAttribute("href", encodeURI(csvContent));
-    link.setAttribute("download", `crop_area_${selectedCrop}_${district}_${season}.csv`);
+    link.setAttribute("href", url);
+    link.setAttribute(
+      "download",
+      `crop_area_${selectedCrop.replace(/[^a-zA-Z0-9_-]/g, "_")}_${district.replace(/[^a-zA-Z0-9_-]/g, "_")}_${season.replace(/[^a-zA-Z0-9_-]/g, "_")}.csv`
+    );
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
     showToast("CSV exported!");
   };
 
