@@ -447,6 +447,235 @@ class AreaRepository:
             "submissions": submissions
         }
 
+    def get_crop_area_overview(
+        self,
+        district: Optional[str] = None,
+        taluk: Optional[str] = None,
+        village: Optional[str] = None,
+        season: Optional[str] = None,
+        year: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Return aggregated crop area overview, graphs data, and analysis for district/village."""
+        matched_district = None
+        if district and district.strip() and district.strip().lower() != "all":
+            try:
+                matched_district = self.normalize_district(district)
+            except ValueError:
+                matched_district = district.strip()
+
+        clean_taluk = taluk.strip() if taluk and taluk.strip() and taluk.strip().lower() != "all" else None
+        clean_village = village.strip() if village and village.strip() and village.strip().lower() != "all" else None
+        clean_season = season.strip() if season and season.strip() and season.strip().lower() != "all" else None
+        clean_year = str(year).strip() if year and str(year).strip() and str(year).strip().lower() != "all" else None
+
+        where_clauses = ["is_anomaly = 0"]
+        params: List[Any] = []
+        if matched_district:
+            where_clauses.append("LOWER(district) = LOWER(?)")
+            params.append(matched_district)
+        if clean_taluk:
+            where_clauses.append("LOWER(taluk) = LOWER(?)")
+            params.append(clean_taluk)
+        if clean_village:
+            where_clauses.append("LOWER(village) = LOWER(?)")
+            params.append(clean_village)
+        if clean_season:
+            where_clauses.append("LOWER(season) = LOWER(?)")
+            params.append(clean_season)
+        if clean_year:
+            where_clauses.append("year = ?")
+            params.append(clean_year)
+
+        where_sql = f"WHERE {' AND '.join(where_clauses)}"
+
+        with sqlite3.connect(self.db_path) as conn:
+            cursor = conn.cursor()
+
+            # Overall totals for the filtered selection
+            cursor.execute(f"""
+                SELECT COUNT(*), COALESCE(SUM(acres), 0.0), COUNT(DISTINCT LOWER(crop))
+                FROM farmer_area_reports
+                {where_sql}
+            """, tuple(params))
+            total_reports, total_acres, unique_crops = cursor.fetchone()
+            total_reports = int(total_reports or 0)
+            total_acres = round(float(total_acres or 0.0), 2)
+            unique_crops = int(unique_crops or 0)
+
+            # Crop-wise aggregation
+            cursor.execute(f"""
+                SELECT crop, COUNT(*), COALESCE(SUM(acres), 0.0), COALESCE(AVG(acres), 0.0),
+                       COALESCE(MIN(acres), 0.0), COALESCE(MAX(acres), 0.0)
+                FROM farmer_area_reports
+                {where_sql}
+                GROUP BY LOWER(crop)
+                ORDER BY SUM(acres) DESC, COUNT(*) DESC
+            """, tuple(params))
+            crop_rows = cursor.fetchall()
+
+            # Season-wise aggregation for the filtered selection
+            cursor.execute(f"""
+                SELECT season, COUNT(*), COALESCE(SUM(acres), 0.0)
+                FROM farmer_area_reports
+                {where_sql}
+                GROUP BY LOWER(season)
+                ORDER BY SUM(acres) DESC
+            """, tuple(params))
+            season_rows = cursor.fetchall()
+
+            # All districts with reports (unfiltered by district/village, optionally filtered by season/year)
+            dist_where = ["is_anomaly = 0"]
+            dist_params: List[Any] = []
+            if clean_season:
+                dist_where.append("LOWER(season) = LOWER(?)")
+                dist_params.append(clean_season)
+            if clean_year:
+                dist_where.append("year = ?")
+                dist_params.append(clean_year)
+            cursor.execute(f"""
+                SELECT district, COUNT(*), COALESCE(SUM(acres), 0.0), COUNT(DISTINCT LOWER(crop))
+                FROM farmer_area_reports
+                WHERE {' AND '.join(dist_where)}
+                GROUP BY LOWER(district)
+                ORDER BY SUM(acres) DESC, COUNT(*) DESC
+            """, tuple(dist_params))
+            district_rows = cursor.fetchall()
+
+            # Village-wise breakdown within selected district (or overall if no district)
+            v_where = ["is_anomaly = 0"]
+            v_params: List[Any] = []
+            if matched_district:
+                v_where.append("LOWER(district) = LOWER(?)")
+                v_params.append(matched_district)
+            if clean_taluk:
+                v_where.append("LOWER(taluk) = LOWER(?)")
+                v_params.append(clean_taluk)
+            if clean_season:
+                v_where.append("LOWER(season) = LOWER(?)")
+                v_params.append(clean_season)
+            if clean_year:
+                v_where.append("year = ?")
+                v_params.append(clean_year)
+            cursor.execute(f"""
+                SELECT district, taluk, village, COUNT(*), COALESCE(SUM(acres), 0.0), COUNT(DISTINCT LOWER(crop))
+                FROM farmer_area_reports
+                WHERE {' AND '.join(v_where)}
+                GROUP BY LOWER(district), LOWER(taluk), LOWER(village)
+                ORDER BY SUM(acres) DESC, COUNT(*) DESC
+            """, tuple(v_params))
+            village_rows = cursor.fetchall()
+
+        crops_list = []
+        for r in crop_rows:
+            c_acres = round(float(r[2] or 0.0), 2)
+            share_pct = round((c_acres / total_acres) * 100.0, 1) if total_acres > 0 else 0.0
+            crops_list.append({
+                "crop": str(r[0]),
+                "report_count": int(r[1]),
+                "total_acres": c_acres,
+                "total_hectares": round(acres_to_hectares(c_acres), 2),
+                "avg_acres": round(float(r[3] or 0.0), 2),
+                "min_acres": round(float(r[4] or 0.0), 2),
+                "max_acres": round(float(r[5] or 0.0), 2),
+                "share_pct": share_pct,
+            })
+
+        seasons_list = []
+        for r in season_rows:
+            s_acres = round(float(r[2] or 0.0), 2)
+            seasons_list.append({
+                "season": str(r[0]),
+                "report_count": int(r[1]),
+                "total_acres": s_acres,
+                "share_pct": round((s_acres / total_acres) * 100.0, 1) if total_acres > 0 else 0.0,
+            })
+
+        available_districts = [
+            {
+                "district": str(r[0]),
+                "report_count": int(r[1]),
+                "total_acres": round(float(r[2] or 0.0), 2),
+                "unique_crops": int(r[3]),
+            }
+            for r in district_rows
+        ]
+
+        village_breakdown = []
+        for r in village_rows:
+            v_name = str(r[2] or "").strip()
+            t_name = str(r[1] or "").strip()
+            village_breakdown.append({
+                "district": str(r[0]),
+                "taluk": t_name,
+                "village": v_name if v_name else "Unspecified",
+                "is_unspecified": not bool(v_name),
+                "report_count": int(r[3]),
+                "total_acres": round(float(r[4] or 0.0), 2),
+                "unique_crops": int(r[5]),
+            })
+
+        top_crop = crops_list[0]["crop"] if crops_list else None
+        top_crop_acres = crops_list[0]["total_acres"] if crops_list else 0.0
+        top_crop_share = crops_list[0]["share_pct"] if crops_list else 0.0
+        avg_holding = round(total_acres / total_reports, 2) if total_reports > 0 else 0.0
+
+        # Build concise analysis insights from the real aggregated data
+        location_label = ", ".join(
+            [p for p in [clean_village, clean_taluk, matched_district or "All Karnataka Districts"] if p]
+        )
+        insights: List[str] = []
+        if total_reports == 0:
+            insights.append(f"No farmer crop area reports recorded yet for {location_label}.")
+        else:
+            if top_crop:
+                if top_crop_share >= 70:
+                    insights.append(
+                        f"High concentration: {top_crop} accounts for {top_crop_share:.1f}% ({top_crop_acres:,.1f} acres) of total reported area in {location_label}."
+                    )
+                else:
+                    insights.append(
+                        f"Leading crop: {top_crop} covers {top_crop_acres:,.1f} acres ({top_crop_share:.1f}% share) across {location_label}."
+                    )
+            if unique_crops == 1:
+                insights.append("Only 1 crop has been reported for this selection so far.")
+            else:
+                insights.append(f"Crop diversity: {unique_crops} different crops are cultivated across {total_acres:,.1f} total acres.")
+            insights.append(
+                f"Average reported plot size is {avg_holding:,.1f} acres across {total_reports} valid farmer report(s)."
+            )
+            if seasons_list:
+                dom_season = seasons_list[0]
+                insights.append(
+                    f"Dominant season: {dom_season['season']} represents {dom_season['share_pct']:.1f}% ({dom_season['total_acres']:,.1f} acres) of reported area."
+                )
+            if total_reports < self.min_entries_threshold:
+                insights.append(
+                    f"Small sample notice: {total_reports} report(s) available (recommended minimum {self.min_entries_threshold} for high confidence)."
+                )
+
+        return {
+            "district": matched_district or "All",
+            "taluk": clean_taluk or "All",
+            "village": clean_village or "All",
+            "season": clean_season or "All",
+            "year": clean_year or "All",
+            "total_acres": total_acres,
+            "total_hectares": round(acres_to_hectares(total_acres), 2),
+            "total_reports": total_reports,
+            "unique_crops": unique_crops,
+            "avg_holding_acres": avg_holding,
+            "top_crop": top_crop,
+            "top_crop_acres": top_crop_acres,
+            "top_crop_share_pct": top_crop_share,
+            "crops": crops_list,
+            "seasons": seasons_list,
+            "available_districts": available_districts,
+            "village_breakdown": village_breakdown,
+            "insights": insights,
+            "too_few_reports": total_reports < self.min_entries_threshold,
+            "min_entries_threshold": self.min_entries_threshold,
+        }
+
     def load_official_dataset(self) -> pd.DataFrame:
         """Load official NHB/DES onion statistics with provenance check."""
         if not os.path.exists(self.official_data_path):

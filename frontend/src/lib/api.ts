@@ -9,6 +9,7 @@ import {
   AreaReportRequest,
   AreaReportResponse,
   AreaSummaryResponse,
+  CropAreaOverviewResponse,
   SupplyPriceOutlookResponse,
   CropInfo,
   DistrictInfo,
@@ -205,6 +206,26 @@ export async function getOfficerReview(
     throw new Error(`Failed to fetch officer review: ${res.statusText}`);
   }
   return res.json();
+}
+
+export async function getAreaOverview(params?: {
+  district?: string;
+  taluk?: string;
+  village?: string;
+  season?: string;
+  year?: string;
+}): Promise<CropAreaOverviewResponse> {
+  const searchParams = new URLSearchParams();
+  if (params?.district && params.district !== "All") searchParams.set("district", params.district);
+  if (params?.taluk && params.taluk !== "All") searchParams.set("taluk", params.taluk);
+  if (params?.village && params.village !== "All") searchParams.set("village", params.village);
+  if (params?.season && params.season !== "All") searchParams.set("season", params.season);
+  if (params?.year && params.year !== "All") searchParams.set("year", params.year);
+  const qs = searchParams.toString();
+  return fetchWithCache<CropAreaOverviewResponse>(
+    `${API_BASE}/api/area-overview${qs ? `?${qs}` : ""}`,
+    `area_overview_${qs || "all"}`
+  );
 }
 
 // ---------------------------------------------------------------------------

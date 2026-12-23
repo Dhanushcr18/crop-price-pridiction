@@ -29,8 +29,10 @@ import {
   Sun,
   CloudRain,
   Snowflake,
+  PieChart,
 } from "lucide-react";
 import { getCropIconComponent, OnionIcon } from "./ui/Icons";
+import { CropAreaOverview } from "./CropAreaOverview";
 import {
   Language,
   AreaSummaryResponse,
@@ -132,7 +134,7 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
   const t = translations[language];
 
   const [activeScreen, setActiveScreen] = useState<
-    "entry" | "results" | "officer" | "methodology" | "feedback"
+    "entry" | "results" | "overview" | "officer" | "methodology" | "feedback"
   >("entry");
 
   // 3-step farmer-friendly form state
@@ -660,6 +662,20 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
                     LIVE
                   </span>
                 )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveScreen("overview")}
+                id="nav-btn-overview"
+                className={`flex items-center gap-2.5 px-3.5 py-3 rounded-xl font-semibold text-sm text-left whitespace-nowrap transition-all ${
+                  activeScreen === "overview"
+                    ? "bg-fsa-green text-white shadow-sm"
+                    : "text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800"
+                }`}
+              >
+                <PieChart className="w-4 h-4 shrink-0" />
+                <span>{t.tabCropAreaOverview}</span>
               </button>
 
               <button
@@ -1723,6 +1739,18 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
                   ))}
                 </div>
               </div>
+            </section>
+          )}
+
+          {/* =============================================================== */}
+          {/* SCREEN: CROP AREA OVERVIEW (GRAPHS & ANALYSIS)                  */}
+          {/* =============================================================== */}
+          {activeScreen === "overview" && (
+            <section id="screen-overview">
+              <CropAreaOverview
+                language={language}
+                onGoToCropArea={() => setActiveScreen("entry")}
+              />
             </section>
           )}
 

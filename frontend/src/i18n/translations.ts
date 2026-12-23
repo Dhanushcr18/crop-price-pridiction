@@ -234,6 +234,7 @@ export interface AppTranslations {
 
   // Crop Area & Supply Outlook
   tabCropArea: string;
+  tabCropAreaOverview: string;
   areaOutlookTitle: string;
   areaOutlookSubtitle: string;
   stepDistrictTitle: string;
@@ -599,6 +600,7 @@ export const translations: Record<Language, AppTranslations> = {
 
     // Crop Area & Supply Outlook /* needs native review */
     tabCropArea: "ಬೆಳೆ ವಿಸ್ತೀರ್ಣ",
+    tabCropAreaOverview: "ಬೆಳೆ ವಿಸ್ತೀರ್ಣ ಅವಲೋಕನ",
     areaOutlookTitle: "ಬೆಳೆ ವಿಸ್ತೀರ್ಣ ಮತ್ತು ಪೂರೈಕೆ ಮುನ್ನೋಟ",
     areaOutlookSubtitle: "ಜಿಲ್ಲಾ, ರಾಜ್ಯ ಮತ್ತು ರಾಷ್ಟ್ರೀಯ ಈರುಳ್ಳಿ ಬೆಳೆ ವಿಸ್ತೀರ್ಣ ಹಾಗೂ ಬೆಲೆ ಮುನ್ಸೂಚನೆ",
     stepDistrictTitle: "ನಿಮ್ಮ ಜಿಲ್ಲೆ, ಋತು ಮತ್ತು ವರ್ಷ ಆಯ್ಕೆಮಾಡಿ",
@@ -963,6 +965,7 @@ export const translations: Record<Language, AppTranslations> = {
 
     // Crop Area & Supply Outlook /* needs native review */
     tabCropArea: "फसल क्षेत्र",
+    tabCropAreaOverview: "फसल क्षेत्र अवलोकन",
     areaOutlookTitle: "फसल क्षेत्र एवं आपूर्ति दृष्टिकोण",
     areaOutlookSubtitle: "जिला, राज्य और राष्ट्रीय प्याज बुवाई क्षेत्र और मूल्य अनुमान",
     stepDistrictTitle: "अपना जिला, मौसम और वर्ष चुनें",
@@ -1326,6 +1329,7 @@ export const translations: Record<Language, AppTranslations> = {
 
     // Crop Area & Supply Outlook
     tabCropArea: "Crop Area",
+    tabCropAreaOverview: "Crop Area Overview",
     areaOutlookTitle: "Crop Area & Supply Outlook",
     areaOutlookSubtitle: "Official onion acreage, farmer reports, and supply-linked price outlook",
     stepDistrictTitle: "Select your district, season, and year",

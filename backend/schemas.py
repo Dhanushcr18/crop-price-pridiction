@@ -459,5 +459,67 @@ class AuthResponse(BaseModel):
     farmer: FarmerProfile
 
 
+# ---------------------------------------------------------------------------
+# Crop Area Overview Schemas
+# ---------------------------------------------------------------------------
+
+class CropOverviewItem(BaseModel):
+    crop: str
+    report_count: int
+    total_acres: float
+    total_hectares: float
+    avg_acres: float
+    min_acres: float
+    max_acres: float
+    share_pct: float
+
+
+class SeasonBreakdownItem(BaseModel):
+    season: str
+    report_count: int
+    total_acres: float
+    share_pct: float
+
+
+class DistrictOverviewSummary(BaseModel):
+    district: str
+    report_count: int
+    total_acres: float
+    unique_crops: int
+
+
+class VillageBreakdownItem(BaseModel):
+    district: str
+    taluk: str
+    village: str
+    is_unspecified: bool = False
+    report_count: int
+    total_acres: float
+    unique_crops: int
+
+
+class CropAreaOverviewResponse(BaseModel):
+    district: str
+    taluk: str
+    village: str
+    season: str
+    year: str
+    total_acres: float
+    total_hectares: float
+    total_reports: int
+    unique_crops: int
+    avg_holding_acres: float
+    top_crop: Optional[str] = None
+    top_crop_acres: float = 0.0
+    top_crop_share_pct: float = 0.0
+    crops: List[CropOverviewItem] = Field(default_factory=list)
+    seasons: List[SeasonBreakdownItem] = Field(default_factory=list)
+    available_districts: List[DistrictOverviewSummary] = Field(default_factory=list)
+    village_breakdown: List[VillageBreakdownItem] = Field(default_factory=list)
+    insights: List[str] = Field(default_factory=list)
+    too_few_reports: bool = True
+    min_entries_threshold: int = 30
+
+
 
 

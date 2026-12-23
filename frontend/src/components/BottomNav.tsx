@@ -20,6 +20,12 @@ export const BottomNav: React.FC<BottomNavProps> = ({ language }) => {
       isActive: pathname === "/",
     },
     {
+      href: "/area-overview",
+      label: language === "kn" ? "ವಿಸ್ತೀರ್ಣ" : language === "hi" ? "क्षेत्र" : "Area Overview",
+      icon: "bar_chart",
+      isActive: pathname === "/area-overview",
+    },
+    {
       href: "/history",
       label: t.tabHistory,
       icon: "history",
@@ -44,7 +50,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ language }) => {
       aria-label="Main Navigation"
       className="sticky bottom-0 z-40 w-full bg-white/95 dark:bg-surface-dark/95 backdrop-blur-md border-t border-divider dark:border-divider-dark select-none shadow-elevated"
     >
-      <div className="max-w-md mx-auto grid grid-cols-4 h-16 px-2">
+      <div className="max-w-lg mx-auto grid grid-cols-5 h-16 px-1">
         {navItems.map((item) => {
           return (
             <Link

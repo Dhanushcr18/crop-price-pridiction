@@ -30,6 +30,7 @@ from backend.schemas import (
     AreaReportRequest,
     AreaReportResponse,
     AreaSummaryResponse,
+    CropAreaOverviewResponse,
     SupplyPriceOutlookResponse,
     CropInfo,
     DistrictInfo,
@@ -357,6 +358,21 @@ def get_officer_review(
     """Returns anonymized device submissions and quality validation flags for FPO officer review."""
     service = AdvisorService.get_instance()
     return service.get_officer_review_data(district=district, limit=limit, crop=crop, taluk=taluk)
+
+
+@app.get("/api/area-overview", response_model=CropAreaOverviewResponse, tags=["Crop Area"])
+def get_area_overview(
+    district: Optional[str] = Query(None, description="Karnataka district name (or 'all')"),
+    taluk: Optional[str] = Query(None, description="Optional taluk name (or 'all')"),
+    village: Optional[str] = Query(None, description="Optional village name (or 'all')"),
+    season: Optional[str] = Query(None, description="Optional season filter (or 'all')"),
+    year: Optional[str] = Query(None, description="Optional agricultural year filter (or 'all')"),
+):
+    """Aggregates all crops and total acres for a selected district and village with chart and analysis data."""
+    service = AdvisorService.get_instance()
+    return service.get_area_overview(
+        district=district, taluk=taluk, village=village, season=season, year=year
+    )
 
 
 

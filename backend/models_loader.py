@@ -1399,3 +1399,16 @@ class AdvisorService:
         return self.area_repo.get_officer_review_data(
             district=district, limit=limit, crop=crop, taluk=taluk
         )
+
+    def get_area_overview(
+        self,
+        district: Optional[str] = None,
+        taluk: Optional[str] = None,
+        village: Optional[str] = None,
+        season: Optional[str] = None,
+        year: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Provides aggregated crop area overview, graph series, and analysis."""
+        return self.area_repo.get_crop_area_overview(
+            district=district, taluk=taluk, village=village, season=season, year=year
+        )

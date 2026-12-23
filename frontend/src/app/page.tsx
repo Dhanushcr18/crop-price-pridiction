@@ -18,6 +18,7 @@ import { Skeleton } from "../components/ui/Skeleton";
 import { ReadAloudButton } from "../components/ui/ReadAloudButton";
 import { ShareButton } from "../components/ui/ShareButton";
 import { CropAreaView } from "../components/CropAreaView";
+import { CropAreaOverview } from "../components/CropAreaOverview";
 import { CropPicker } from "../components/CropPicker";
 import { MandiPicker } from "../components/MandiPicker";
 import { ReportedPriceCard } from "../components/ReportedPriceCard";
@@ -96,7 +97,7 @@ export default function HomePage() {
   // Stepper state: 1 to 6 (1: Crop, 2: Loc, 3: Qty, 4: Storage, 5: Debt, 6: Review)
   const [currentStep, setCurrentStep] = useState<number>(1);
   const totalSteps = 6;
-  const [activeMode, setActiveMode] = useState<"advisor" | "crop_area">("advisor");
+  const [activeMode, setActiveMode] = useState<"advisor" | "crop_area" | "crop_area_overview">("advisor");
 
   // Dynamic master data loaded from trained Karnataka backend.
   const [crops, setCrops] = useState<CropInfo[]>(() => defaultCrops as any[]);
@@ -656,7 +657,7 @@ export default function HomePage() {
 
       <main
         className={`flex-1 w-full mx-auto flex flex-col min-w-0 ${
-          activeMode === "crop_area"
+          activeMode === "crop_area" || activeMode === "crop_area_overview"
             ? "max-w-[1440px] px-2 sm:px-4 lg:px-6 py-2"
             : "max-w-7xl px-4 sm:px-6 lg:px-8 py-4 sm:py-6"
         }`}
@@ -744,14 +745,14 @@ export default function HomePage() {
           </div>
         )}
 
-        {/* Feature Mode Switcher: Sell Advisor vs Crop Area & Supply Outlook */}
+        {/* Feature Mode Switcher: Sell Advisor vs Crop Area vs Crop Area Overview */}
         {hasStarted && (
-          <div className="flex items-center gap-2 p-1.5 bg-surface-low dark:bg-surface-low-dark rounded-2xl border border-divider/60 mb-6 select-none max-w-md mx-auto sm:mx-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 p-1.5 bg-surface-low dark:bg-surface-low-dark rounded-2xl border border-divider/60 mb-6 select-none max-w-2xl mx-auto sm:mx-0">
             <button
               type="button"
               data-testid="switch-to-advisor-btn"
               onClick={() => setActiveMode("advisor")}
-              className={`flex-1 min-h-[44px] py-2 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition-all touch-press ${
+              className={`flex-1 min-h-[44px] px-2.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition-all touch-press whitespace-nowrap ${
                 activeMode === "advisor"
                   ? "bg-white dark:bg-surface-dark text-ink dark:text-ink-dark shadow-sm border border-divider/60"
                   : "text-ink-muted hover:text-ink"
@@ -765,7 +766,7 @@ export default function HomePage() {
               type="button"
               data-testid="switch-to-crop-area-btn"
               onClick={() => setActiveMode("crop_area")}
-              className={`flex-1 min-h-[44px] py-2 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition-all touch-press ${
+              className={`flex-1 min-h-[44px] px-2.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition-all touch-press whitespace-nowrap ${
                 activeMode === "crop_area"
                   ? "bg-white dark:bg-surface-dark text-primary dark:text-primary-dark shadow-sm border border-primary/40"
                   : "text-ink-muted hover:text-ink"
@@ -775,6 +776,19 @@ export default function HomePage() {
               <CropIcon size={18} />
               <span>{t.tabCropArea}</span>
             </button>
+            <button
+              type="button"
+              data-testid="switch-to-crop-area-overview-btn"
+              onClick={() => setActiveMode("crop_area_overview")}
+              className={`flex-1 min-h-[44px] px-2.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition-all touch-press whitespace-nowrap ${
+                activeMode === "crop_area_overview"
+                  ? "bg-white dark:bg-surface-dark text-primary dark:text-primary-dark shadow-sm border border-primary/40"
+                  : "text-ink-muted hover:text-ink"
+              }`}
+            >
+              <span>📊</span>
+              <span className="truncate">{t.tabCropAreaOverview}</span>
+            </button>
           </div>
         )}
 
@@ -783,6 +797,14 @@ export default function HomePage() {
           <CropAreaView
             language={language}
             onBackToAdvisor={() => setActiveMode("advisor")}
+          />
+        )}
+
+        {/* RENDER CROP AREA OVERVIEW WHEN ACTIVE */}
+        {hasStarted && activeMode === "crop_area_overview" && (
+          <CropAreaOverview
+            language={language}
+            onGoToCropArea={() => setActiveMode("crop_area")}
           />
         )}
 

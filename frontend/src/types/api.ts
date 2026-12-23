@@ -546,4 +546,66 @@ export interface AuthResponse {
   farmer: FarmerProfile;
 }
 
+// ---------------------------------------------------------------------------
+// Crop Area Overview Types
+// ---------------------------------------------------------------------------
+
+export interface CropOverviewItem {
+  crop: string;
+  report_count: number;
+  total_acres: number;
+  total_hectares: number;
+  avg_acres: number;
+  min_acres: number;
+  max_acres: number;
+  share_pct: number;
+}
+
+export interface SeasonBreakdownItem {
+  season: string;
+  report_count: number;
+  total_acres: number;
+  share_pct: number;
+}
+
+export interface DistrictOverviewSummary {
+  district: string;
+  report_count: number;
+  total_acres: number;
+  unique_crops: number;
+}
+
+export interface VillageBreakdownItem {
+  district: string;
+  taluk: string;
+  village: string;
+  is_unspecified: boolean;
+  report_count: number;
+  total_acres: number;
+  unique_crops: number;
+}
+
+export interface CropAreaOverviewResponse {
+  district: string;
+  taluk: string;
+  village: string;
+  season: string;
+  year: string;
+  total_acres: number;
+  total_hectares: number;
+  total_reports: number;
+  unique_crops: number;
+  avg_holding_acres: number;
+  top_crop: string | null;
+  top_crop_acres: number;
+  top_crop_share_pct: number;
+  crops: CropOverviewItem[];
+  seasons: SeasonBreakdownItem[];
+  available_districts: DistrictOverviewSummary[];
+  village_breakdown: VillageBreakdownItem[];
+  insights: string[];
+  too_few_reports: boolean;
+  min_entries_threshold: number;
+}
+
 
