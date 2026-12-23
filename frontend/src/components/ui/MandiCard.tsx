@@ -19,6 +19,7 @@ export interface MandiCardProps {
   shrinkageText: string;
   sourceAssumptionText: string;
   sourceMeasuredText: string;
+  onSelectMandi?: (mandiName: string) => void;
 }
 
 export const MandiCard: React.FC<MandiCardProps> = ({
@@ -37,6 +38,7 @@ export const MandiCard: React.FC<MandiCardProps> = ({
   shrinkageText,
   sourceAssumptionText,
   sourceMeasuredText,
+  onSelectMandi,
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
 
@@ -203,6 +205,26 @@ export const MandiCard: React.FC<MandiCardProps> = ({
           </div>
         )}
       </div>
+
+      {/* Navigate directly to this mandi's page when real data is available */}
+      {onSelectMandi && card.gross_price_p50 > 0 && card.net_price_p50 > 0 && (
+        <button
+          type="button"
+          onClick={() => onSelectMandi(card.mandi)}
+          className="mt-3 w-full py-2.5 px-3 rounded-xl bg-primary-tint dark:bg-primary/15 hover:bg-primary hover:text-white border border-primary/30 text-primary dark:text-primary-dark text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition-all touch-press group"
+        >
+          <span>
+            {language === "kn"
+              ? `${card.mandi} ಮಾರುಕಟ್ಟೆ ತೆರೆಯಿರಿ`
+              : language === "hi"
+              ? `${card.mandi} मंडी खोलें`
+              : `View ${card.mandi}`}
+          </span>
+          <span className="material-symbols-outlined text-[16px] transition-transform group-hover:translate-x-0.5">
+            arrow_forward
+          </span>
+        </button>
+      )}
     </div>
   );
 };

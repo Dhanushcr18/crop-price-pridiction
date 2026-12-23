@@ -1540,6 +1540,23 @@ export default function HomePage() {
                       shrinkageText={t.transitShrinkage}
                       sourceAssumptionText={t.sourceAssumption}
                       sourceMeasuredText={t.sourceMeasured}
+                      onSelectMandi={
+                        whereData?.provenance === "real" && !whereData?.is_synthetic
+                          ? (target) => {
+                              const low = target.toLowerCase();
+                              const match = mandis.find(
+                                (m) =>
+                                  (m.name || "").toLowerCase() === low ||
+                                  (m.name_en || "").toLowerCase() === low ||
+                                  (m.raw_market_name || "").toLowerCase() === low
+                              );
+                              const resolvedName = match
+                                ? match.name || match.name_en || match.raw_market_name || target
+                                : target;
+                              fetchAdvice(resolvedName);
+                            }
+                          : undefined
+                      }
                     />
                   ))}
               </div>
