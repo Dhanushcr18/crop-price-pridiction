@@ -175,6 +175,7 @@ class AdvisorService:
 
         if self.history_df is not None and not self.history_df.empty:
             self.history_df["_crop_l"] = self.history_df["crop"].astype(str).str.strip().str.lower()
+            self.history_df["_crop_key"] = self.history_df["_crop_l"].str.replace(r"[^a-z0-9]", "", regex=True)
             self.history_df["_mandi_l"] = self.history_df["mandi"].astype(str).str.strip().str.lower()
             counts = self.history_df.groupby(["_crop_l", "_mandi_l"]).size()
             self.pair_counts = {k: int(v) for k, v in counts.items()}
@@ -581,9 +582,14 @@ class AdvisorService:
             if not rows.empty:
                 unit = rows["unit"].iloc[0]
 
-        # Also search Karnataka multi-year + live data.gov.in history and prefer whichever is newer
+        # Also search Karnataka multi-year + live history using normalized crop key (fixes spacing/case variants)
         if self.history_df is not None:
-            hist_sub = self.history_df[self.history_df["_crop_l"] == crop_clean]
+            import re as _re
+            crop_key = _re.sub(r"[^a-z0-9]", "", crop_clean)
+            if "_crop_key" in self.history_df.columns:
+                hist_sub = self.history_df[self.history_df["_crop_key"] == crop_key]
+            else:
+                hist_sub = self.history_df[self.history_df["_crop_l"] == crop_clean]
             if not hist_sub.empty:
                 hist_pool = hist_sub["_mandi_l"].unique().tolist()
                 matched_mandis = set()
@@ -781,7 +787,12 @@ class AdvisorService:
         crop_l = crop.strip().lower()
         mandi_l = mandi.strip().lower()
 
-        crop_df = self.history_df[self.history_df["_crop_l"] == crop_l]
+        import re as _re
+        crop_key = _re.sub(r"[^a-z0-9]", "", crop_l)
+        if "_crop_key" in self.history_df.columns:
+            crop_df = self.history_df[self.history_df["_crop_key"] == crop_key]
+        else:
+            crop_df = self.history_df[self.history_df["_crop_l"] == crop_l]
         if crop_df.empty:
             return {
                 "status": "not_available",

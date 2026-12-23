@@ -87,7 +87,11 @@ def parse_records(records: List[Dict]) -> pd.DataFrame:
     """Convert raw data.gov.in records into karnataka_history schema."""
     rows = []
     for r in records:
-        dt = pd.to_datetime(r.get("arrival_date"), dayfirst=True, errors="coerce")
+        raw_date = str(r.get("arrival_date") or "").strip()
+        if "-" in raw_date and len(raw_date) >= 10 and raw_date[:4].isdigit():
+            dt = pd.to_datetime(raw_date[:10], format="%Y-%m-%d", errors="coerce")
+        else:
+            dt = pd.to_datetime(raw_date, dayfirst=True, errors="coerce")
         modal = pd.to_numeric(r.get("modal_price"), errors="coerce")
         min_p = pd.to_numeric(r.get("min_price"), errors="coerce")
         max_p = pd.to_numeric(r.get("max_price"), errors="coerce")
@@ -112,20 +116,85 @@ def parse_records(records: List[Dict]) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+MANDI_API_URL = "https://mandi-api.onrender.com/v1/prices"
+KEY_KARNATAKA_MARKETS = [
+    "Bengaluru APMC",
+    "Mysuru APMC",
+    "Kolar APMC",
+    "Davangere APMC",
+    "Gadag APMC",
+    "Chitradurga APMC",
+    "Hubballi APMC",
+    "Belagavi APMC",
+    "Hassan APMC",
+    "Ballari APMC",
+    "Kalaburagi APMC",
+    "Shivamogga APMC",
+    "Tumakuru APMC",
+    "Mandya APMC",
+    "Ramanagara APMC",
+]
+
+
+def fetch_from_mandi_api() -> List[Dict]:
+    """Fallback keyless live source: mandi-api.onrender.com covering ALL Karnataka crops."""
+    collected: List[Dict] = []
+    # 1. Fetch statewide latest batch
+    try:
+        r = requests.get(
+            MANDI_API_URL,
+            params={"state": "Karnataka", "limit": 500},
+            timeout=25,
+        )
+        if r.status_code == 200:
+            batch = r.json().get("data", [])
+            collected.extend(batch)
+            print(f"[INFO] mandi-api statewide: fetched {len(batch)} records")
+    except Exception as exc:
+        print(f"[WARN] mandi-api statewide failed: {exc}")
+
+    # 2. Fetch major Karnataka APMCs for deeper crop coverage
+    for mkt in KEY_KARNATAKA_MARKETS:
+        try:
+            rm = requests.get(
+                MANDI_API_URL,
+                params={"state": "Karnataka", "market": mkt, "limit": 200},
+                timeout=20,
+            )
+            if rm.status_code == 200:
+                dm = rm.json().get("data", [])
+                if dm:
+                    collected.extend(dm)
+                    print(f"[INFO] mandi-api {mkt}: fetched {len(dm)} records")
+        except Exception as exc:
+            print(f"[WARN] mandi-api {mkt} failed: {exc}")
+    return collected
+
+
 def main() -> int:
     api_key = os.environ.get("DATA_GOV_API_KEY", "").strip()
-    if not api_key:
-        print("[WARN] DATA_GOV_API_KEY is not set. Skipping live sync.")
-        return 0
+    records: List[Dict] = []
+    source_name = "data_gov_in"
 
-    records = fetch_all_karnataka_records(api_key)
+    if api_key:
+        records = fetch_all_karnataka_records(api_key)
+    else:
+        print("[WARN] DATA_GOV_API_KEY is not set. Using keyless mandi-api fallback.")
+
+    # Always supplement or fall back to mandi-api.onrender.com (real Agmarknet/data.gov.in mirror)
+    fallback_records = fetch_from_mandi_api()
+    if fallback_records:
+        records.extend(fallback_records)
+        if not api_key:
+            source_name = "mandi_api"
+
     if not records:
-        print("[INFO] No new records fetched from data.gov.in (API may be slow/unavailable). Leaving parquet unchanged.")
+        print("[INFO] No new records fetched from data.gov.in or mandi-api. Leaving parquet unchanged.")
         return 0
 
     # Save raw daily snapshot (all crops)
     today_str = datetime.utcnow().strftime("%Y-%m-%d")
-    out_dir = os.path.join("data", "raw", "crawled", "data_gov_in", today_str)
+    out_dir = os.path.join("data", "raw", "crawled", source_name, today_str)
     os.makedirs(out_dir, exist_ok=True)
     out_file = os.path.join(out_dir, "live_latest_karnataka.json")
     with open(out_file, "w", encoding="utf-8") as f:
