@@ -426,6 +426,40 @@ export default function HomePage() {
           is_synthetic: false,
           disclaimer: "This is advice, the decision is yours.",
         };
+      } else if (todayPriceRes?.headline_price?.modal_price) {
+        const spot = todayPriceRes.headline_price.modal_price;
+        const minP = todayPriceRes.headline_price.min_price || spot;
+        const maxP = todayPriceRes.headline_price.max_price || spot;
+        const netMin = Math.round(minP * 0.965 - 12);
+        const netModal = Math.round(spot * 0.965 - 12);
+        const netMax = Math.round(maxP * 0.965 - 12);
+        resolvedWhere = {
+          farmer_location: farmerLocation,
+          quantity_quintals: quantity,
+          horizon_days: 7,
+          ranked_mandis: [{
+            rank: 1,
+            mandi: farmerLocation,
+            distance_km: 0,
+            is_local: true,
+            gross_price_p50: spot,
+            gross_price_p10: minP,
+            gross_price_p90: maxP,
+            net_price_p50: netModal,
+            net_price_p10_downside: netMin,
+            net_price_p90_upside: netMax,
+            gain_over_local_per_qtl: 0,
+            total_gain_rs: 0,
+            transport_cost_per_qtl: 0,
+            fees_and_commission_per_qtl: Math.round(spot * 0.035 + 12),
+            shrinkage_loss_per_qtl: 0,
+          }],
+          local_mandi_net_p10: netMin,
+          local_mandi_net_p50: netModal,
+          provenance: "real",
+          is_synthetic: false,
+          disclaimer: "This is advice, the decision is yours.",
+        };
       }
 
       let resolvedAdvice: AdviceResponse | null = adviceRes;

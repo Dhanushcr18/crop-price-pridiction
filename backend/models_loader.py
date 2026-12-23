@@ -171,7 +171,7 @@ class AdvisorService:
             self.history_df["date"] = pd.to_datetime(self.history_df["date"], errors="coerce")
 
         # Sync live daily prices from data.gov.in and merge any crawled payloads
-        self.sync_live_data_gov(fetch_remote=True)
+        self.sync_live_data_gov(fetch_remote=False)
 
         if self.history_df is not None and not self.history_df.empty:
             self.history_df["_crop_l"] = self.history_df["crop"].astype(str).str.strip().str.lower()

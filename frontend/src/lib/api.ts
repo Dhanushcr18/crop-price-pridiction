@@ -33,7 +33,12 @@ async function fetchWithCache<T>(url: string, cacheKey: string, options?: Reques
     const data = await res.json();
     if (typeof window !== "undefined") {
       try {
-        localStorage.setItem(`fsa_v3_cache_${cacheKey}`, JSON.stringify(data));
+        const shouldSkipCache =
+          (data && typeof data === "object" && "available" in data && data.available === false) ||
+          (data && typeof data === "object" && "results" in data && Array.isArray(data.results) && data.results.length === 0);
+        if (!shouldSkipCache) {
+          localStorage.setItem(`fsa_v4_cache_${cacheKey}`, JSON.stringify(data));
+        }
       } catch {
         // quota exceeded or private mode
       }
@@ -41,7 +46,7 @@ async function fetchWithCache<T>(url: string, cacheKey: string, options?: Reques
     return data;
   } catch (err) {
     if (typeof window !== "undefined") {
-      const cached = localStorage.getItem(`fsa_v3_cache_${cacheKey}`);
+      const cached = localStorage.getItem(`fsa_v4_cache_${cacheKey}`);
       if (cached) {
         console.warn(`Network unavailable, returning cached offline response for ${cacheKey}`);
         return JSON.parse(cached);
