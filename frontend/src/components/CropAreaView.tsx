@@ -251,21 +251,31 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
     setSelectedPost(null);
     setPostVillages([]);
 
-    const seedNames = [taluk, ...availableVillages.slice(0, 6)];
+    const seedNames = [taluk, ...availableVillages];
     Promise.all(seedNames.map((n) => fetchPostOfficesByName(n, district).catch(() => [])))
-      .then((batches) => {
+      .then(async (batches) => {
         if (cancelled) return;
-        const seenPin = new Set<string>();
-        const deduped: IndiaPostOffice[] = [];
+        const uniquePins = new Set<string>();
+        const keyMap = new Map<string, IndiaPostOffice>();
         for (const list of batches) {
           for (const po of list) {
-            if (!seenPin.has(po.pincode)) {
-              seenPin.add(po.pincode);
-              deduped.push(po);
-            }
+            uniquePins.add(po.pincode);
+            keyMap.set(`${po.name.toLowerCase()}|${po.pincode}`, po);
           }
         }
-        deduped.sort((a, b) => a.name.localeCompare(b.name));
+        // Expand every discovered PIN code to pull ALL sub/branch post offices in the taluk
+        const expandedBatches = await Promise.all(
+          Array.from(uniquePins).map((pin) => fetchVillagesByPincode(pin).catch(() => []))
+        );
+        if (cancelled) return;
+        for (const list of expandedBatches) {
+          for (const po of list) {
+            keyMap.set(`${po.name.toLowerCase()}|${po.pincode}`, po);
+          }
+        }
+        const deduped = Array.from(keyMap.values()).sort(
+          (a, b) => a.name.localeCompare(b.name) || a.pincode.localeCompare(b.pincode)
+        );
         setPostOptions(deduped);
         // Auto-select post office matching taluk name if found
         const exactMatch =
@@ -332,9 +342,12 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
         setPostOptions((prev) => {
           const map = new Map<string, IndiaPostOffice>();
           [...results, ...prev].forEach((p) => {
-            if (!map.has(p.pincode)) map.set(p.pincode, p);
+            const k = `${p.name.toLowerCase()}|${p.pincode}`;
+            if (!map.has(k)) map.set(k, p);
           });
-          return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
+          return Array.from(map.values()).sort(
+            (a, b) => a.name.localeCompare(b.name) || a.pincode.localeCompare(b.pincode)
+          );
         });
         setSelectedPost(results[0]);
       }
@@ -1240,10 +1253,10 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
                             <select
                               id="postOfficeSelect"
                               data-testid="area-post-select"
-                              value={selectedPost?.pincode || ""}
+                              value={selectedPost ? `${selectedPost.name}|${selectedPost.pincode}` : ""}
                               onChange={(e) => {
                                 const found = postOptions.find(
-                                  (p) => p.pincode === e.target.value
+                                  (p) => `${p.name}|${p.pincode}` === e.target.value
                                 );
                                 setSelectedPost(found || null);
                                 setVillage("");
@@ -1251,8 +1264,11 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
                               className="w-full appearance-none px-4 py-3.5 rounded-2xl border-2 border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-sm sm:text-base font-bold text-stone-900 dark:text-stone-100 focus:border-fsa-green focus:outline-none pr-10"
                             >
                               {postOptions.map((po) => (
-                                <option key={`${po.name}-${po.pincode}`} value={po.pincode}>
-                                  {po.name} — {po.pincode} ({po.district})
+                                <option
+                                  key={`${po.name}|${po.pincode}`}
+                                  value={`${po.name}|${po.pincode}`}
+                                >
+                                  {po.name} — {po.pincode} ({po.branchType.replace(" Post Office", "") || po.district})
                                 </option>
                               ))}
                             </select>
@@ -1355,6 +1371,15 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
                           }
                           className="w-full px-4 py-3 rounded-2xl border-2 border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-sm font-semibold focus:border-fsa-green focus:outline-none"
                         />
+                        {selectedPost && (
+                          <p className="text-[11px] text-stone-500 dark:text-stone-400">
+                            {language === "kn"
+                              ? `PIN ${selectedPost.pincode} ಅಡಿಯಲ್ಲಿ ಇರುವ ಎಲ್ಲಾ ಇಂಡಿಯಾ ಪೋಸ್ಟ್ ಉಪ/ಶಾಖಾ ಕಚೇರಿಗಳನ್ನು ತೋರಿಸಲಾಗಿದೆ. ಪಟ್ಟಿಯಲ್ಲಿಲ್ಲದ ಸಣ್ಣ ಹಳ್ಳಿಯನ್ನು ಮೇಲೆ ಟೈಪ್ ಮಾಡಿ.`
+                              : language === "hi"
+                              ? `PIN ${selectedPost.pincode} के सभी इंडिया पोस्ट उप/शाखा डाकघर दिखाए गए हैं। छोटे गाँव का नाम ऊपर टाइप करें।`
+                              : `Showing all India Post Sub/Branch Post Offices under PIN ${selectedPost.pincode}. For smaller hamlets without a post office, type the village name above.`}
+                          </p>
+                        )}
                       </div>
 
                       {/* Season (Visual Cards with Months) */}

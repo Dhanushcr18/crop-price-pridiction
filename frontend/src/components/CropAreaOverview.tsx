@@ -157,21 +157,30 @@ export const CropAreaOverview: React.FC<CropAreaOverviewProps> = ({
     }
     let cancelled = false;
     const tkObj = availableTaluks.find((tk) => tk.name_en.toLowerCase() === taluk.toLowerCase());
-    const seedNames = [taluk, ...(tkObj?.villages || []).slice(0, 6)];
+    const seedNames = [taluk, ...(tkObj?.villages || [])];
     Promise.all(seedNames.map((n) => fetchPostOfficesByName(n, district).catch(() => []))).then(
-      (batches) => {
+      async (batches) => {
         if (cancelled) return;
-        const seen = new Set<string>();
-        const deduped: IndiaPostOffice[] = [];
+        const uniquePins = new Set<string>();
+        const keyMap = new Map<string, IndiaPostOffice>();
         for (const list of batches) {
           for (const po of list) {
-            if (!seen.has(po.pincode)) {
-              seen.add(po.pincode);
-              deduped.push(po);
-            }
+            uniquePins.add(po.pincode);
+            keyMap.set(`${po.name.toLowerCase()}|${po.pincode}`, po);
           }
         }
-        deduped.sort((a, b) => a.name.localeCompare(b.name));
+        const expandedBatches = await Promise.all(
+          Array.from(uniquePins).map((pin) => fetchVillagesByPincode(pin).catch(() => []))
+        );
+        if (cancelled) return;
+        for (const list of expandedBatches) {
+          for (const po of list) {
+            keyMap.set(`${po.name.toLowerCase()}|${po.pincode}`, po);
+          }
+        }
+        const deduped = Array.from(keyMap.values()).sort(
+          (a, b) => a.name.localeCompare(b.name) || a.pincode.localeCompare(b.pincode)
+        );
         setPostOptions(deduped);
       }
     );
