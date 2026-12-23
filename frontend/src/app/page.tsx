@@ -702,6 +702,7 @@ export default function HomePage() {
         onLanguageChange={handleLanguageChange}
         onOpenSettings={() => setIsSettingsOpen(true)}
         health={health}
+        hideLanguageSwitcher={!hasStarted}
       />
 
       <main
@@ -1807,7 +1808,7 @@ export default function HomePage() {
       </main>
 
       {/* Persistent Bottom 4-Tab Navigation */}
-      <BottomNav language={language} />
+      {hasStarted && <BottomNav language={language} />}
 
       {/* Settings BottomSheet Modal */}
       <BottomSheet

@@ -12,6 +12,7 @@ export interface HeaderProps {
   onLanguageChange: (lang: Language) => void;
   onOpenSettings?: () => void;
   health?: HealthResponse | null;
+  hideLanguageSwitcher?: boolean;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -19,6 +20,7 @@ export const Header: React.FC<HeaderProps> = ({
   onLanguageChange,
   onOpenSettings,
   health,
+  hideLanguageSwitcher = false,
 }) => {
   const t = translations[language];
   const [isOnline, setIsOnline] = useState(true);
@@ -141,10 +143,12 @@ export const Header: React.FC<HeaderProps> = ({
             </Link>
           )}
 
-          <LanguageSwitcher
-            currentLanguage={language}
-            onLanguageChange={onLanguageChange}
-          />
+          {!hideLanguageSwitcher && (
+            <LanguageSwitcher
+              currentLanguage={language}
+              onLanguageChange={onLanguageChange}
+            />
+          )}
 
           {onOpenSettings && (
             <button
