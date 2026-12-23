@@ -375,6 +375,122 @@ def get_area_overview(
     )
 
 
+_pincode_villages_cache: Dict[str, Dict] = {}
+
+
+@app.get("/api/locations/pincode-villages", tags=["Master Data"])
+def get_pincode_villages(
+    pincode: str = Query(..., description="6-digit Indian PIN code e.g. '577550'"),
+    radius_m: int = Query(8500, ge=2000, le=15000, description="Search radius in meters for surrounding villages"),
+):
+    """Returns BOTH India Post hubs (S.O/B.O) AND surrounding villages/hamlets from OpenStreetMap for a PIN code."""
+    import json
+    import urllib.parse
+    import urllib.request
+
+    clean_pin = "".join(ch for ch in pincode if ch.isdigit())[:6]
+    if len(clean_pin) != 6:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Please provide a valid 6-digit PIN code.",
+        )
+
+    cache_key = f"{clean_pin}:{radius_m}"
+    if cache_key in _pincode_villages_cache:
+        return _pincode_villages_cache[cache_key]
+
+    headers = {"User-Agent": "FarmerSellAdvisor/1.0"}
+
+    # 1. Fetch India Post hubs (S.O / B.O)
+    post_office_hubs: List[Dict[str, str]] = []
+    hub_names_lower = set()
+    try:
+        ip_url = f"https://api.postalpincode.in/pincode/{clean_pin}"
+        req = urllib.request.Request(ip_url, headers=headers)
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            ip_data = json.loads(resp.read().decode("utf-8"))
+            entry = ip_data[0] if isinstance(ip_data, list) and ip_data else {}
+            for po in entry.get("PostOffice") or []:
+                name = str(po.get("Name") or "").strip()
+                if name and name.lower() not in hub_names_lower:
+                    hub_names_lower.add(name.lower())
+                    post_office_hubs.append({
+                        "name": name,
+                        "branch_type": str(po.get("BranchType") or ""),
+                        "district": str(po.get("District") or ""),
+                        "pincode": clean_pin,
+                    })
+        post_office_hubs.sort(key=lambda x: x["name"].lower())
+    except Exception as e:
+        logger.warning(f"India Post lookup failed for {clean_pin}: {e}")
+
+    # 2. Geocode PIN center using OpenStreetMap Nominatim
+    lat = None
+    lon = None
+    try:
+        nom_url = (
+            "https://nominatim.openstreetmap.org/search?"
+            + urllib.parse.urlencode({
+                "postalcode": clean_pin,
+                "country": "India",
+                "format": "json",
+                "limit": 1,
+            })
+        )
+        req = urllib.request.Request(nom_url, headers=headers)
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            nom_data = json.loads(resp.read().decode("utf-8"))
+            if isinstance(nom_data, list) and nom_data:
+                lat = float(nom_data[0]["lat"])
+                lon = float(nom_data[0]["lon"])
+    except Exception as e:
+        logger.warning(f"Nominatim lookup failed for {clean_pin}: {e}")
+
+    # 3. Query Overpass API for ALL surrounding villages/hamlets around the PIN center
+    surrounding_villages: List[str] = []
+    if lat is not None and lon is not None:
+        overpass_q = (
+            f'[out:json][timeout:12];'
+            f'node["place"~"village|hamlet|town"](around:{radius_m},{lat},{lon});'
+            f'out tags;'
+        )
+        for base in [
+            "https://lz4.overpass-api.de/api/interpreter",
+            "https://overpass-api.de/api/interpreter",
+        ]:
+            try:
+                ov_url = f"{base}?{urllib.parse.urlencode({'data': overpass_q})}"
+                req = urllib.request.Request(ov_url, headers=headers)
+                with urllib.request.urlopen(req, timeout=14) as resp:
+                    ov_data = json.loads(resp.read().decode("utf-8"))
+                    seen_v = set()
+                    for elem in ov_data.get("elements") or []:
+                        tags = elem.get("tags") or {}
+                        name = str(tags.get("name:en") or tags.get("name") or "").strip()
+                        if not name:
+                            continue
+                        low = name.lower()
+                        if low in hub_names_lower or low in seen_v:
+                            continue
+                        seen_v.add(low)
+                        surrounding_villages.append(name)
+                    surrounding_villages.sort(key=lambda x: x.lower())
+                    break
+            except Exception as e:
+                logger.warning(f"Overpass lookup failed ({base}) for {clean_pin}: {e}")
+
+    result = {
+        "pincode": clean_pin,
+        "lat": lat,
+        "lon": lon,
+        "post_office_hubs": post_office_hubs,
+        "surrounding_villages": surrounding_villages,
+    }
+    if post_office_hubs or surrounding_villages:
+        _pincode_villages_cache[cache_key] = result
+    return result
+
+
 
 # ---------------------------------------------------------------------------
 # Farmer Authentication Endpoints

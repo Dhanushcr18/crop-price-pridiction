@@ -148,3 +148,83 @@ export async function fetchPostOfficesByName(
   writeCache(cacheKey, mapped);
   return mapped;
 }
+
+export interface PincodeFullVillages {
+  pincode: string;
+  postOfficeHubs: IndiaPostOffice[];
+  surroundingVillages: string[];
+}
+
+const fullPinCache = new Map<string, PincodeFullVillages>();
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+
+export async function fetchPincodeFullVillages(
+  pincode: string
+): Promise<PincodeFullVillages> {
+  const clean = (pincode || "").replace(/\D/g, "").slice(0, 6);
+  if (clean.length !== 6) {
+    return { pincode: clean, postOfficeHubs: [], surroundingVillages: [] };
+  }
+
+  if (fullPinCache.has(clean)) {
+    return fullPinCache.get(clean)!;
+  }
+
+  if (typeof window !== "undefined") {
+    try {
+      const raw = localStorage.getItem(`fsa_ip_full_${clean}`);
+      if (raw) {
+        const parsed = JSON.parse(raw) as PincodeFullVillages;
+        if (parsed.surroundingVillages.length > 0) {
+          fullPinCache.set(clean, parsed);
+          return parsed;
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  // Primary: backend endpoint that combines India Post hubs + OpenStreetMap surrounding villages
+  try {
+    const res = await fetch(
+      `${API_BASE}/api/locations/pincode-villages?pincode=${clean}`
+    );
+    if (res.ok) {
+      const data = await res.json();
+      const hubs: IndiaPostOffice[] = (data.post_office_hubs || []).map((h: any) => ({
+        name: String(h.name || "").trim(),
+        pincode: clean,
+        branchType: String(h.branch_type || ""),
+        district: String(h.district || ""),
+        division: "",
+        state: "Karnataka",
+      }));
+      const surrounding: string[] = Array.isArray(data.surrounding_villages)
+        ? data.surrounding_villages.map((v: any) => String(v || "").trim()).filter(Boolean)
+        : [];
+      if (hubs.length > 0 || surrounding.length > 0) {
+        const out: PincodeFullVillages = {
+          pincode: clean,
+          postOfficeHubs: hubs,
+          surroundingVillages: surrounding,
+        };
+        fullPinCache.set(clean, out);
+        if (typeof window !== "undefined") {
+          try {
+            localStorage.setItem(`fsa_ip_full_${clean}`, JSON.stringify(out));
+          } catch {
+            // ignore
+          }
+        }
+        return out;
+      }
+    }
+  } catch {
+    // Fall through to India Post direct fallback
+  }
+
+  // Fallback: India Post hubs only
+  const hubs = await fetchVillagesByPincode(clean).catch(() => []);
+  return { pincode: clean, postOfficeHubs: hubs, surroundingVillages: [] };
+}

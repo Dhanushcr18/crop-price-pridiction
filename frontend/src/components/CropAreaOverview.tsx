@@ -23,6 +23,7 @@ import { getAreaOverview } from "../lib/api";
 import {
   fetchPostOfficesByName,
   fetchVillagesByPincode,
+  fetchPincodeFullVillages,
   IndiaPostOffice,
 } from "../lib/indiaPost";
 import { getCropIconComponent } from "./ui/Icons";
@@ -189,16 +190,29 @@ export const CropAreaOverview: React.FC<CropAreaOverviewProps> = ({
     };
   }, [district, taluk, availableTaluks]);
 
-  // Load all villages under selected Post Office PIN
+  // Load all post-office hubs AND surrounding villages under selected Post Office PIN
   useEffect(() => {
     if (selectedPostPin === "All") {
       setPostVillages([]);
       return;
     }
     let cancelled = false;
-    fetchVillagesByPincode(selectedPostPin)
-      .then((list) => {
-        if (!cancelled) setPostVillages(list);
+    fetchPincodeFullVillages(selectedPostPin)
+      .then((full) => {
+        if (!cancelled) {
+          const merged: IndiaPostOffice[] = [
+            ...full.postOfficeHubs,
+            ...full.surroundingVillages.map((name) => ({
+              name,
+              pincode: selectedPostPin,
+              branchType: "Surrounding Village",
+              district: "",
+              division: "",
+              state: "Karnataka",
+            })),
+          ];
+          setPostVillages(merged);
+        }
       })
       .catch(() => {
         if (!cancelled) setPostVillages([]);

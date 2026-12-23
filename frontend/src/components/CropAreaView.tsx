@@ -50,6 +50,7 @@ import {
 import {
   fetchPostOfficesByName,
   fetchVillagesByPincode,
+  fetchPincodeFullVillages,
   IndiaPostOffice,
 } from "../lib/indiaPost";
 import masterCropsData from "../data/masterCrops.json";
@@ -154,6 +155,7 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
   const [postOptions, setPostOptions] = useState<IndiaPostOffice[]>([]);
   const [selectedPost, setSelectedPost] = useState<IndiaPostOffice | null>(null);
   const [postVillages, setPostVillages] = useState<IndiaPostOffice[]>([]);
+  const [surroundingVillages, setSurroundingVillages] = useState<string[]>([]);
   const [loadingPosts, setLoadingPosts] = useState<boolean>(false);
   const [loadingVillages, setLoadingVillages] = useState<boolean>(false);
   const [postError, setPostError] = useState<string | null>(null);
@@ -298,22 +300,27 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
     };
   }, [district, taluk, availableVillages]);
 
-  // Load ALL villages / branch post offices under the selected Post / PIN code
+  // Load ALL post-office hubs AND surrounding villages under the selected Post / PIN code
   useEffect(() => {
     if (!selectedPost?.pincode) {
       setPostVillages([]);
+      setSurroundingVillages([]);
       return;
     }
     let cancelled = false;
     setLoadingVillages(true);
-    fetchVillagesByPincode(selectedPost.pincode)
-      .then((list) => {
+    fetchPincodeFullVillages(selectedPost.pincode)
+      .then((full) => {
         if (!cancelled) {
-          setPostVillages(list);
+          setPostVillages(full.postOfficeHubs);
+          setSurroundingVillages(full.surroundingVillages);
         }
       })
       .catch(() => {
-        if (!cancelled) setPostVillages([]);
+        if (!cancelled) {
+          setPostVillages([]);
+          setSurroundingVillages([]);
+        }
       })
       .finally(() => {
         if (!cancelled) setLoadingVillages(false);
@@ -1317,9 +1324,9 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
                         )}
                       </div>
 
-                      {/* Village / Grama (ALL villages under selected Post + Free-text) */}
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between gap-2">
+                      {/* Village / Grama (Post-office hubs + ALL surrounding villages + Free-text) */}
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
                           <label
                             htmlFor="villageInput"
                             className="font-bold text-sm text-stone-800 dark:text-stone-100 block"
@@ -1332,30 +1339,69 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
                           </label>
                           <span className="text-[11px] font-bold text-fsa-green dark:text-emerald-400">
                             {loadingVillages
-                              ? "Loading villages..."
+                              ? "Loading hubs & surrounding villages..."
                               : selectedPost
-                              ? `${displayedVillageNames.length} villages • ${selectedPost.pincode}`
+                              ? `${displayedVillageNames.length + surroundingVillages.length} total • ${selectedPost.pincode}`
                               : `${displayedVillageNames.length} villages`}
                           </span>
                         </div>
+
                         {displayedVillageNames.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5 max-h-48 overflow-y-auto p-1">
-                            {displayedVillageNames.map((v) => (
-                              <button
-                                key={v}
-                                type="button"
-                                onClick={() => setVillage(v)}
-                                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                                  village === v
-                                    ? "bg-fsa-green text-white shadow-xs"
-                                    : "bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 hover:bg-emerald-50"
-                                }`}
-                              >
-                                {v}
-                              </button>
-                            ))}
+                          <div className="space-y-1.5">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                              {language === "kn"
+                                ? `ಪೋಸ್ಟ್ ಆಫೀಸ್ ಹಬ್‌ಗಳು (${displayedVillageNames.length})`
+                                : language === "hi"
+                                ? `डाकघर हब (${displayedVillageNames.length})`
+                                : `Post-Office Hubs (${displayedVillageNames.length})`}
+                            </p>
+                            <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto p-1">
+                              {displayedVillageNames.map((v) => (
+                                <button
+                                  key={`hub-${v}`}
+                                  type="button"
+                                  onClick={() => setVillage(v)}
+                                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all border ${
+                                    village === v
+                                      ? "bg-fsa-green text-white border-fsa-green shadow-xs"
+                                      : "bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100"
+                                  }`}
+                                >
+                                  {v}
+                                </button>
+                              ))}
+                            </div>
                           </div>
                         )}
+
+                        {surroundingVillages.length > 0 && (
+                          <div className="space-y-1.5">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-stone-600 dark:text-stone-400">
+                              {language === "kn"
+                                ? `ಸುತ್ತಮುತ್ತಲಿನ ಗ್ರಾಮಗಳು (${surroundingVillages.length})`
+                                : language === "hi"
+                                ? `आस-पास के गाँव (${surroundingVillages.length})`
+                                : `Surrounding Villages (${surroundingVillages.length})`}
+                            </p>
+                            <div className="flex flex-wrap gap-1.5 max-h-48 overflow-y-auto p-1">
+                              {surroundingVillages.map((v) => (
+                                <button
+                                  key={`sur-${v}`}
+                                  type="button"
+                                  onClick={() => setVillage(v)}
+                                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                                    village === v
+                                      ? "bg-fsa-green text-white shadow-xs"
+                                      : "bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 hover:bg-emerald-50"
+                                  }`}
+                                >
+                                  {v}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
                         <input
                           id="villageInput"
                           data-testid="area-village-input"
@@ -1374,10 +1420,10 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
                         {selectedPost && (
                           <p className="text-[11px] text-stone-500 dark:text-stone-400">
                             {language === "kn"
-                              ? `PIN ${selectedPost.pincode} ಅಡಿಯಲ್ಲಿ ಇರುವ ಎಲ್ಲಾ ಇಂಡಿಯಾ ಪೋಸ್ಟ್ ಉಪ/ಶಾಖಾ ಕಚೇರಿಗಳನ್ನು ತೋರಿಸಲಾಗಿದೆ. ಪಟ್ಟಿಯಲ್ಲಿಲ್ಲದ ಸಣ್ಣ ಹಳ್ಳಿಯನ್ನು ಮೇಲೆ ಟೈಪ್ ಮಾಡಿ.`
+                              ? `PIN ${selectedPost.pincode} ನ ಪೋಸ್ಟ್ ಆಫೀಸ್ ಹಬ್‌ಗಳು ಮತ್ತು ಸುತ್ತಮುತ್ತಲಿನ ಗ್ರಾಮಗಳನ್ನು ತೋರಿಸಲಾಗಿದೆ.`
                               : language === "hi"
-                              ? `PIN ${selectedPost.pincode} के सभी इंडिया पोस्ट उप/शाखा डाकघर दिखाए गए हैं। छोटे गाँव का नाम ऊपर टाइप करें।`
-                              : `Showing all India Post Sub/Branch Post Offices under PIN ${selectedPost.pincode}. For smaller hamlets without a post office, type the village name above.`}
+                              ? `PIN ${selectedPost.pincode} के डाकघर हब और आस-पास के गाँव दिखाए गए हैं।`
+                              : `Showing both India Post hubs and OpenStreetMap surrounding villages for PIN ${selectedPost.pincode}.`}
                           </p>
                         )}
                       </div>
