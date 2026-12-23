@@ -105,11 +105,12 @@ export const CropAreaOverview: React.FC<CropAreaOverviewProps> = ({
 
   const [data, setData] = useState<CropAreaOverviewResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const [refreshTick, setRefreshTick] = useState<number>(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [hoveredCrop, setHoveredCrop] = useState<string | null>(null);
   const [isSpeaking, setIsSpeaking] = useState<boolean>(false);
 
-  // Fetch overview whenever filters change
+  // Fetch overview whenever filters change or user clicks Refresh
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
@@ -130,7 +131,7 @@ export const CropAreaOverview: React.FC<CropAreaOverviewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [district, taluk, village, season, year]);
+  }, [district, taluk, village, season, year, refreshTick]);
 
   // District lookup map for report counts
   const districtReportMap = useMemo(() => {
@@ -468,7 +469,19 @@ export const CropAreaOverview: React.FC<CropAreaOverviewProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setRefreshTick((n) => n + 1)}
+              disabled={loading}
+              title="Refresh data"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-divider dark:border-divider-dark bg-cream dark:bg-surface-low-dark text-ink dark:text-ink-dark text-xs font-bold hover:border-primary transition-colors disabled:opacity-60"
+            >
+              <RotateCcw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+              <span>
+                {language === "kn" ? "ರಿಫ್ರೆಶ್" : language === "hi" ? "रिफ्रेश" : "Refresh"}
+              </span>
+            </button>
             <button
               type="button"
               onClick={handleReadAloud}

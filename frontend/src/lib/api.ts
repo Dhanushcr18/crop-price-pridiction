@@ -160,6 +160,26 @@ export async function submitAreaReport(req: AreaReportRequest): Promise<AreaRepo
     const errorBody = await res.json().catch(() => ({}));
     throw new Error(errorBody.detail || `Failed to submit area report (${res.status})`);
   }
+  // Immediately invalidate cached area overview / summary entries so fresh totals show right away
+  if (typeof window !== "undefined") {
+    try {
+      const keysToRemove: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (
+          k &&
+          (k.includes("area_overview_") ||
+            k.includes("area_summary_") ||
+            k.includes("supply_outlook_"))
+        ) {
+          keysToRemove.push(k);
+        }
+      }
+      keysToRemove.forEach((k) => localStorage.removeItem(k));
+    } catch {
+      // ignore storage errors
+    }
+  }
   return res.json();
 }
 
@@ -226,11 +246,15 @@ export async function getAreaOverview(params?: {
   if (params?.village && params.village !== "All") searchParams.set("village", params.village);
   if (params?.season && params.season !== "All") searchParams.set("season", params.season);
   if (params?.year && params.year !== "All") searchParams.set("year", params.year);
+  searchParams.set("_t", String(Date.now()));
   const qs = searchParams.toString();
-  return fetchWithCache<CropAreaOverviewResponse>(
-    `${API_BASE}/api/area-overview${qs ? `?${qs}` : ""}`,
-    `area_overview_${qs || "all"}`
-  );
+  const res = await fetch(`${API_BASE}/api/area-overview?${qs}`, {
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    throw new Error(`API error: ${res.status} ${res.statusText}`);
+  }
+  return res.json();
 }
 
 // ---------------------------------------------------------------------------
