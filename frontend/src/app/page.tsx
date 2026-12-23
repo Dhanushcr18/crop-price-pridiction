@@ -182,7 +182,18 @@ export default function HomePage() {
         setCrops(trainedCrops);
         setDistricts(trainedDists);
         setCoverageSummary(covRes);
-        setCrop(defaultCropName);
+        // Only apply default crop if the user hasn't already selected a valid crop
+        setCrop((prev) => {
+          if (
+            prev &&
+            trainedCrops.some(
+              (c) => (c.name || c.name_en || c.crop_id || "").toLowerCase() === prev.toLowerCase()
+            )
+          ) {
+            return prev;
+          }
+          return defaultCropName;
+        });
       })
       .catch((err) => {
         console.warn("Failed to load master data:", err);
