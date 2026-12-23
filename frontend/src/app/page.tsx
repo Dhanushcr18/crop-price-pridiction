@@ -341,47 +341,51 @@ export default function HomePage() {
     showToast(t.startNewFarmerBtn);
   };
 
-  const fetchAdvice = async () => {
+  const fetchAdvice = async (overrideLocation?: string) => {
+    const activeLocation = overrideLocation || farmerLocation;
+    if (overrideLocation) {
+      setFarmerLocation(overrideLocation);
+    }
     setLoading(true);
     setErrorMsg(null);
     try {
       const debtParam = debtChoice === "yes";
 
       const [todayPriceResInitial, spatialResInitial, adviceResInitial, forecastResInitial, whenResInitial] = await Promise.all([
-        getTodayPrice(crop, farmerLocation).catch(() => null),
+        getTodayPrice(crop, activeLocation).catch(() => null),
         postWhereToSellSpatial({
           crop: crop,
-          farmerLocation: farmerLocation,
+          farmerLocation: activeLocation,
           quantityQuintals: quantity,
           radiusKm: 150
         }).catch(() => null),
-        getAdvice(farmerLocation, quantity, storageType, debtParam, language, crop).catch(() => null),
-        getForecast(farmerLocation, crop).catch(() => null),
-        getWhenToSell(farmerLocation, quantity, storageType, debtParam, crop).catch(() => null),
+        getAdvice(activeLocation, quantity, storageType, debtParam, language, crop).catch(() => null),
+        getForecast(activeLocation, crop).catch(() => null),
+        getWhenToSell(activeLocation, quantity, storageType, debtParam, crop).catch(() => null),
       ]);
 
       // Retry any failed calls once (handles Render cold-start / transient timeouts)
       const [todayPriceRes, spatialRes, adviceRes, forecastRes, whenRes] = await Promise.all([
         todayPriceResInitial
           ? Promise.resolve(todayPriceResInitial)
-          : getTodayPrice(crop, farmerLocation).catch(() => null),
+          : getTodayPrice(crop, activeLocation).catch(() => null),
         spatialResInitial
           ? Promise.resolve(spatialResInitial)
           : postWhereToSellSpatial({
               crop: crop,
-              farmerLocation: farmerLocation,
+              farmerLocation: activeLocation,
               quantityQuintals: quantity,
               radiusKm: 150
             }).catch(() => null),
         adviceResInitial
           ? Promise.resolve(adviceResInitial)
-          : getAdvice(farmerLocation, quantity, storageType, debtParam, language, crop).catch(() => null),
+          : getAdvice(activeLocation, quantity, storageType, debtParam, language, crop).catch(() => null),
         forecastResInitial
           ? Promise.resolve(forecastResInitial)
-          : getForecast(farmerLocation, crop).catch(() => null),
+          : getForecast(activeLocation, crop).catch(() => null),
         whenResInitial
           ? Promise.resolve(whenResInitial)
-          : getWhenToSell(farmerLocation, quantity, storageType, debtParam, crop).catch(() => null),
+          : getWhenToSell(activeLocation, quantity, storageType, debtParam, crop).catch(() => null),
       ]);
 
       if (todayPriceRes) {
@@ -1237,7 +1241,7 @@ export default function HomePage() {
                       size="touch"
                       className="w-2/3"
                       disabled={!crop || !farmerLocation}
-                      onClick={fetchAdvice}
+                      onClick={() => fetchAdvice()}
                       type="button"
                     >
                       <span>{t.getAdviceBtn}</span>
@@ -1256,6 +1260,20 @@ export default function HomePage() {
                   crop={crop}
                   mandi={farmerLocation}
                   language={language}
+                  onSelectMandi={(target) => {
+                    const low = target.toLowerCase();
+                    const match = mandis.find(
+                      (m) =>
+                        (m.name || "").toLowerCase() === low ||
+                        (m.name_en || "").toLowerCase() === low ||
+                        (m.raw_market_name || "").toLowerCase() === low
+                    );
+                    const resolvedName = match
+                      ? match.name || match.name_en || match.raw_market_name || target
+                      : target;
+                    setFarmerLocation(resolvedName);
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
                 />
 
                 <KarnatakaMap
@@ -1326,6 +1344,19 @@ export default function HomePage() {
               crop={crop}
               mandi={farmerLocation}
               language={language}
+              onSelectMandi={(target) => {
+                const low = target.toLowerCase();
+                const match = mandis.find(
+                  (m) =>
+                    (m.name || "").toLowerCase() === low ||
+                    (m.name_en || "").toLowerCase() === low ||
+                    (m.raw_market_name || "").toLowerCase() === low
+                );
+                const resolvedName = match
+                  ? match.name || match.name_en || match.raw_market_name || target
+                  : target;
+                fetchAdvice(resolvedName);
+              }}
             />
 
             {/* NOTICE: No real price history yet, forecasts disabled */}

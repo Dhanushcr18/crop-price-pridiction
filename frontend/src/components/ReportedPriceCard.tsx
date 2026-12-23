@@ -10,6 +10,7 @@ interface ReportedPriceCardProps {
   crop: string;
   mandi: string;
   language: Language;
+  onSelectMandi?: (mandiName: string) => void;
 }
 
 export const ReportedPriceCard: React.FC<ReportedPriceCardProps> = ({
@@ -17,6 +18,7 @@ export const ReportedPriceCard: React.FC<ReportedPriceCardProps> = ({
   crop,
   mandi,
   language,
+  onSelectMandi,
 }) => {
   const t = translations[language];
   const [showAllGrades, setShowAllGrades] = useState(false);
@@ -184,7 +186,16 @@ export const ReportedPriceCard: React.FC<ReportedPriceCardProps> = ({
 
       {/* Latest Karnataka State Reference when selected mandi report is stale */}
       {priceData.is_stale && priceData.state_latest_reference && (
-        <div className="bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 rounded-3xl p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={() => onSelectMandi?.(priceData.state_latest_reference!.mandi)}
+          disabled={!onSelectMandi}
+          className={`w-full text-left bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 rounded-3xl p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all ${
+            onSelectMandi
+              ? "hover:bg-sky-100/80 dark:hover:bg-sky-900/40 hover:border-sky-400 hover:shadow-md cursor-pointer group"
+              : "cursor-default"
+          }`}
+        >
           <div className="space-y-1">
             <div className="flex items-center gap-2 text-sky-800 dark:text-sky-300 text-xs font-black uppercase tracking-wider">
               <span className="material-symbols-outlined text-[18px]">public</span>
@@ -197,6 +208,20 @@ export const ReportedPriceCard: React.FC<ReportedPriceCardProps> = ({
                 : ""}{" "}
               • {priceData.state_latest_reference.date} • {priceData.state_latest_reference.source}
             </p>
+            {onSelectMandi && (
+              <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-sky-700 dark:text-sky-300 group-hover:underline pt-0.5">
+                <span>
+                  {language === "kn"
+                    ? `${priceData.state_latest_reference.mandi} ಮಾರುಕಟ್ಟೆ ತೆರೆಯಿರಿ`
+                    : language === "hi"
+                    ? `${priceData.state_latest_reference.mandi} मंडी खोलें`
+                    : `View ${priceData.state_latest_reference.mandi}`}
+                </span>
+                <span className="material-symbols-outlined text-[14px] transition-transform group-hover:translate-x-0.5">
+                  arrow_forward
+                </span>
+              </span>
+            )}
           </div>
           <div className="text-left sm:text-right shrink-0">
             <div className="text-xl sm:text-2xl font-black text-sky-900 dark:text-sky-100 tabular-nums">
@@ -207,7 +232,7 @@ export const ReportedPriceCard: React.FC<ReportedPriceCardProps> = ({
               Range: {formatCurrency(priceData.state_latest_reference.min_price)} – {formatCurrency(priceData.state_latest_reference.max_price)}
             </div>
           </div>
-        </div>
+        </button>
       )}
 
       {/* Honest Notice Card replacing Forecast Fan Chart */}
