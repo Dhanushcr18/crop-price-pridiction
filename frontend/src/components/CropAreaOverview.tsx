@@ -1255,6 +1255,111 @@ export const CropAreaOverview: React.FC<CropAreaOverviewProps> = ({
                       })}
                     </div>
                   )}
+
+                  {/* This Year's Crop Price Prediction */}
+                  <div className="pt-4 border-t border-divider/60 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-sm font-extrabold text-ink dark:text-ink-dark flex items-center gap-1.5">
+                        <TrendingUp className="w-4 h-4 text-primary" />
+                        <span>
+                          {language === "kn"
+                            ? "ಈ ವರ್ಷದ ಬೆಳೆ ಬೆಲೆ ಮುನ್ಸೂಚನೆ"
+                            : language === "hi"
+                            ? "इस वर्ष का अनुमानित फसल भाव"
+                            : "This Year's Price Prediction"}
+                        </span>
+                      </h3>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                        {data.too_few_reports ? "Indicative" : "Supply Model"}
+                      </span>
+                    </div>
+
+                    <div className="space-y-2.5">
+                      {data.crops.map((item) => {
+                        const meta = getCropMeta(item.crop);
+                        const CropIcon = getCropIconComponent(item.crop, meta?.category || "other");
+                        const hasPred = item.predicted_price != null && item.predicted_price > 0;
+                        const impact = item.price_impact_pct ?? 0;
+                        const isDown = impact < -1;
+                        const isUp = impact > 1;
+                        return (
+                          <div
+                            key={`pred-${item.crop}`}
+                            className="p-3.5 rounded-2xl bg-emerald-50/60 dark:bg-emerald-950/25 border border-emerald-200/80 dark:border-emerald-900 space-y-1.5"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <CropIcon size={18} className="text-primary shrink-0" />
+                                <span className="font-extrabold text-sm text-ink dark:text-ink-dark truncate">
+                                  {getCropLabel(item.crop)}
+                                </span>
+                              </div>
+                              {hasPred ? (
+                                <span className="text-lg sm:text-xl font-black text-emerald-800 dark:text-emerald-300 tabular-nums shrink-0">
+                                  ₹{Math.round(item.predicted_price!).toLocaleString("en-IN")}
+                                  <span className="text-[11px] font-bold text-ink-muted ml-0.5">/qtl</span>
+                                </span>
+                              ) : (
+                                <span className="text-xs font-bold text-ink-muted">No price history</span>
+                              )}
+                            </div>
+
+                            {hasPred && (
+                              <>
+                                <div className="flex items-center justify-between gap-2 text-xs text-ink-muted dark:text-ink-muted-dark flex-wrap">
+                                  <span>
+                                    Range:{" "}
+                                    <strong className="text-ink dark:text-ink-dark tabular-nums">
+                                      ₹{Math.round(item.predicted_min || 0).toLocaleString("en-IN")} – ₹
+                                      {Math.round(item.predicted_max || 0).toLocaleString("en-IN")}
+                                    </strong>
+                                  </span>
+                                  {item.baseline_price ? (
+                                    <span>
+                                      Baseline:{" "}
+                                      <strong className="tabular-nums">
+                                        ₹{Math.round(item.baseline_price).toLocaleString("en-IN")}
+                                      </strong>
+                                    </span>
+                                  ) : null}
+                                </div>
+                                <div className="flex items-center justify-between gap-2 pt-0.5 flex-wrap">
+                                  <span
+                                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                                      isDown
+                                        ? "bg-amber-100 text-amber-900 dark:bg-amber-950/50 dark:text-amber-300"
+                                        : isUp
+                                        ? "bg-emerald-100 text-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300"
+                                        : "bg-stone-100 text-stone-700 dark:bg-stone-800 dark:text-stone-300"
+                                    }`}
+                                  >
+                                    {item.supply_signal === "higher_supply"
+                                      ? `Higher supply (${impact}% vs baseline)`
+                                      : item.supply_signal === "tighter_supply"
+                                      ? `Tighter supply (+${impact}% vs baseline)`
+                                      : "Normal supply range"}
+                                  </span>
+                                  {item.history_points ? (
+                                    <span className="text-[10px] font-semibold text-ink-muted">
+                                      {item.history_points.toLocaleString("en-IN")} mandi records
+                                    </span>
+                                  ) : null}
+                                </div>
+                              </>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    <p className="text-[11px] text-ink-muted dark:text-ink-muted-dark leading-relaxed">
+                      {language === "kn"
+                        ? "ಹೆಚ್ಚಿನ ಬಿತ್ತನೆ ವಿಸ್ತೀರ್ಣವು ಮಾರುಕಟ್ಟೆ ಪೂರೈಕೆಯನ್ನು ಹೆಚ್ಚಿಸಿ ಬೆಲೆಯನ್ನು ಸ್ವಲ್ಪ ಕಡಿಮೆ ಮಾಡಬಹುದು. ಇದು ಸೂಚಕ ಅಂದಾಜು ಮಾತ್ರ; ಅಂತಿಮ ನಿರ್ಧಾರ ರೈತರದ್ದು."
+                        : language === "hi"
+                        ? "अधिक बुवाई क्षेत्र से आपूर्ति बढ़ती है जिससे भाव थोड़ा नरम रह सकता है। यह केवल सांकेतिक अनुमान है; अंतिम निर्णय किसान का है।"
+                        : "Larger reported acreage suggests higher harvest supply and slightly softer expected prices. Indicative estimate only — final decision is yours."}
+                    </p>
+                  </div>
                 </div>
               </div>
 

@@ -570,6 +570,13 @@ export interface CropOverviewItem {
   min_acres: number;
   max_acres: number;
   share_pct: number;
+  baseline_price?: number | null;
+  predicted_price?: number | null;
+  predicted_min?: number | null;
+  predicted_max?: number | null;
+  price_impact_pct?: number | null;
+  supply_signal?: "higher_supply" | "normal" | "tighter_supply" | null;
+  history_points?: number;
 }
 
 export interface SeasonBreakdownItem {

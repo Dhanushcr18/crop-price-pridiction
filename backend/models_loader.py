@@ -1513,7 +1513,58 @@ class AdvisorService:
         season: Optional[str] = None,
         year: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Provides aggregated crop area overview, graph series, and analysis."""
-        return self.area_repo.get_crop_area_overview(
+        """Provides aggregated crop area overview, graph series, analysis, and this-year price predictions."""
+        import re as _re
+
+        overview = self.area_repo.get_crop_area_overview(
             district=district, taluk=taluk, village=village, season=season, year=year
         )
+
+        # Enrich each reported crop with real Karnataka baseline + supply-adjusted price prediction
+        if self.history_df is not None and not self.history_df.empty:
+            for item in overview.get("crops", []):
+                crop_name = str(item.get("crop") or "")
+                crop_key = _re.sub(r"[^a-z0-9]", "", crop_name.lower())
+                if "_crop_key" in self.history_df.columns:
+                    sub = self.history_df[self.history_df["_crop_key"] == crop_key]
+                else:
+                    sub = self.history_df[self.history_df["_crop_l"] == crop_name.lower()]
+
+                if sub.empty:
+                    continue
+
+                # Use most recent up to 300 real records for Karnataka baseline
+                recent = sub.sort_values("date").tail(300)["modal_price"].dropna()
+                if recent.empty:
+                    continue
+
+                base_price = float(recent.median())
+                if base_price <= 0:
+                    continue
+
+                avg_acres = float(item.get("avg_acres") or 0.0)
+                ref_acres = 5.0
+                ratio = avg_acres / ref_acres if ref_acres > 0 else 1.0
+                # Higher average planted acreage -> higher supply -> slight downward price pressure
+                # Elasticity -0.18, clamped to [-20%, +18%]
+                raw_impact = max(-0.20, min(0.18, -0.18 * (ratio - 1.0))) if avg_acres > 0 else 0.0
+                pred_price = round(base_price * (1.0 + raw_impact), -1)
+                pred_min = round(pred_price * 0.85, -1)
+                pred_max = round(pred_price * 1.15, -1)
+
+                if raw_impact <= -0.05:
+                    sig = "higher_supply"
+                elif raw_impact >= 0.05:
+                    sig = "tighter_supply"
+                else:
+                    sig = "normal"
+
+                item["baseline_price"] = round(base_price, -1)
+                item["predicted_price"] = pred_price
+                item["predicted_min"] = pred_min
+                item["predicted_max"] = pred_max
+                item["price_impact_pct"] = round(raw_impact * 100.0, 1)
+                item["supply_signal"] = sig
+                item["history_points"] = int(len(sub))
+
+        return overview

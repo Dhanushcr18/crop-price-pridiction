@@ -475,6 +475,13 @@ class CropOverviewItem(BaseModel):
     min_acres: float
     max_acres: float
     share_pct: float
+    baseline_price: Optional[float] = None
+    predicted_price: Optional[float] = None
+    predicted_min: Optional[float] = None
+    predicted_max: Optional[float] = None
+    price_impact_pct: Optional[float] = None
+    supply_signal: Optional[str] = None
+    history_points: int = 0
 
 
 class SeasonBreakdownItem(BaseModel):
