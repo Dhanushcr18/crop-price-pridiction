@@ -623,9 +623,100 @@ class AdvisorService:
                 "source": None
             }
 
-        # 4. Multi-grade handling: Headline price chosen by config rule (highest arrivals)
+        # 4. Dynamic freshness check + 1-hour cached live fallback if > 3 days old
+        import re as _re
+        import time as _time
         headline_row = rows.sort_values(by="arrivals", ascending=False).iloc[0]
         report_date_str = str(headline_row["date"])[:10]
+        try:
+            rep_dt = datetime.strptime(report_date_str, "%Y-%m-%d")
+            days_old = (datetime.now() - rep_dt).days
+        except Exception:
+            days_old = 99
+
+        if days_old > 3:
+            # 1-hour TTL live fallback check on mandi-api.onrender.com for this exact (crop, mandi)
+            if not hasattr(self, "_live_price_cache"):
+                self._live_price_cache: Dict[str, Any] = {}
+            crop_key_fb = _re.sub(r"[^a-z0-9]", "", crop_clean)
+            cache_k = f"{crop_key_fb}|{mandi_clean.lower()}"
+            now_ts = _time.time()
+            cached_entry = self._live_price_cache.get(cache_k)
+            live_match = None
+            if cached_entry and (now_ts - cached_entry["ts"]) < 3600:
+                live_match = cached_entry["data"]
+            else:
+                try:
+                    resp = requests.get(
+                        "https://mandi-api.onrender.com/v1/prices",
+                        params={"state": "Karnataka", "commodity": crop, "limit": 50},
+                        timeout=5,
+                    )
+                    if resp.status_code == 200:
+                        recs = resp.json().get("data", [])
+                        best_rec = None
+                        best_dt = report_date_str
+                        for rc in recs:
+                            r_mkt = str(rc.get("market") or "").strip().lower()
+                            r_dt = str(rc.get("arrival_date") or "")[:10]
+                            r_modal = rc.get("modal_price")
+                            if not r_dt or not r_modal or float(r_modal) <= 0:
+                                continue
+                            mkt_hit = (
+                                r_mkt in mandi_aliases_lower
+                                or any(a in r_mkt or r_mkt in a for a in mandi_aliases_lower if len(a) >= 4)
+                            )
+                            if mkt_hit and r_dt > best_dt:
+                                best_dt = r_dt
+                                best_rec = rc
+                        live_match = best_rec
+                except Exception as _exc:
+                    logger.debug(f"Live fallback check skipped for {crop}/{mandi}: {_exc}")
+                self._live_price_cache[cache_k] = {"ts": now_ts, "data": live_match}
+
+            if live_match:
+                report_date_str = str(live_match["arrival_date"])[:10]
+                headline_row = pd.Series({
+                    "min_price": float(live_match.get("min_price") or live_match["modal_price"]),
+                    "modal_price": float(live_match["modal_price"]),
+                    "max_price": float(live_match.get("max_price") or live_match["modal_price"]),
+                    "arrivals": 100.0,
+                    "unit": "Quintal",
+                    "variety": str(live_match.get("variety") or "Standard"),
+                    "grade": str(live_match.get("grade") or "FAQ"),
+                    "date": report_date_str,
+                    "data_provenance": "Live Agmarknet Mirror (mandi-api)",
+                })
+                try:
+                    rep_dt = datetime.strptime(report_date_str, "%Y-%m-%d")
+                    days_old = (datetime.now() - rep_dt).days
+                except Exception:
+                    days_old = 0
+
+        is_stale_flag = days_old > 3
+
+        # 5. State-wide latest reference when this mandi's price is stale
+        state_latest_ref = None
+        if is_stale_flag and self.history_df is not None and not self.history_df.empty:
+            crop_key_ref = _re.sub(r"[^a-z0-9]", "", crop_clean)
+            if "_crop_key" in self.history_df.columns:
+                c_all = self.history_df[self.history_df["_crop_key"] == crop_key_ref]
+            else:
+                c_all = self.history_df[self.history_df["_crop_l"] == crop_clean]
+            if not c_all.empty:
+                c_sorted = c_all.sort_values("date", ascending=False)
+                top_ref = c_sorted.iloc[0]
+                ref_dt_str = str(top_ref["date"])[:10]
+                if ref_dt_str > report_date_str:
+                    state_latest_ref = {
+                        "mandi": str(top_ref["mandi"]),
+                        "district": str(top_ref.get("district") or ""),
+                        "date": ref_dt_str,
+                        "min_price": float(top_ref["min_price"]),
+                        "modal_price": float(top_ref["modal_price"]),
+                        "max_price": float(top_ref["max_price"]),
+                        "source": "Karnataka APMC History / Live Sync",
+                    }
 
         all_grades_list = []
         for _, gr in rows.iterrows():
@@ -649,8 +740,8 @@ class AdvisorService:
             "grade": str(headline_row.get("grade", "FAQ")),
             "date": report_date_str,
             "source": str(headline_row.get("data_provenance", "real")),
-            "is_stale": True,
-            "stale_notice": f"Latest reported: {report_date_str}",
+            "is_stale": is_stale_flag,
+            "stale_notice": f"Latest reported: {report_date_str}" if is_stale_flag else f"Live rate: {report_date_str}",
             "headline_selection_rule": "Assumption: highest arrivals for representative variety"
         }
 
@@ -662,10 +753,13 @@ class AdvisorService:
             "message": "Reported market prices",
             "headline_price": headline_dict,
             "all_grades": all_grades_list,
-            "notice": f"Latest reported: {report_date_str}",
-            "is_stale": True,
+            "notice": f"Latest reported: {report_date_str}" if is_stale_flag else f"Live rate: {report_date_str}",
+            "is_stale": is_stale_flag,
+            "freshness_status": "stale" if is_stale_flag else "live",
+            "days_old": max(0, int(days_old)),
+            "state_latest_reference": state_latest_ref,
             "date": report_date_str,
-            "source": "KSAMB Daily Market Report"
+            "source": str(headline_row.get("data_provenance", "KSAMB Daily Market Report")) if "Live" in str(headline_row.get("data_provenance", "")) else "KSAMB Daily Market Report"
         }
 
     def compare_prices(

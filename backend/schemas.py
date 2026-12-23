@@ -409,6 +409,9 @@ class TodayPriceResponse(BaseModel):
     all_grades: List[GradePriceDetail] = []
     notice: Optional[str] = None
     is_stale: bool = True
+    freshness_status: str = "stale"
+    days_old: Optional[int] = None
+    state_latest_reference: Optional[Dict[str, Any]] = None
     date: Optional[str] = None
     source: Optional[str] = None
 

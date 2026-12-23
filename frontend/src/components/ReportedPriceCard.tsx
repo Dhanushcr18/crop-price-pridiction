@@ -73,13 +73,29 @@ export const ReportedPriceCard: React.FC<ReportedPriceCardProps> = ({
       {/* Solid Green Card for Reported Price */}
       <div className="bg-emerald-800 text-white rounded-3xl p-6 shadow-card space-y-5">
         <div className="flex items-center justify-between flex-wrap gap-2">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-700/80 text-emerald-100 text-xs font-black uppercase tracking-wider">
-            <span className="w-2 h-2 rounded-full bg-emerald-300 animate-pulse" />
-            <span>{t.reportedCardLabel}</span>
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-700/80 text-emerald-100 text-xs font-black uppercase tracking-wider">
+              <span className="w-2 h-2 rounded-full bg-emerald-300 animate-pulse" />
+              <span>{t.reportedCardLabel}</span>
+            </div>
+            <span
+              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider ${
+                priceData.is_stale
+                  ? "bg-amber-400/20 text-amber-200 border border-amber-300/40"
+                  : "bg-lime-400/20 text-lime-200 border border-lime-300/40"
+              }`}
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  priceData.is_stale ? "bg-amber-300" : "bg-lime-300"
+                }`}
+              />
+              {priceData.is_stale ? "Stale" : "Live"}
+            </span>
           </div>
 
           <div className="text-xs text-emerald-200 font-medium">
-            {t.ksambSource} • {priceData.date}
+            {priceData.source || t.ksambSource} • {priceData.date}
           </div>
         </div>
 
@@ -165,6 +181,34 @@ export const ReportedPriceCard: React.FC<ReportedPriceCardProps> = ({
           </div>
         )}
       </div>
+
+      {/* Latest Karnataka State Reference when selected mandi report is stale */}
+      {priceData.is_stale && priceData.state_latest_reference && (
+        <div className="bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 rounded-3xl p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 text-sky-800 dark:text-sky-300 text-xs font-black uppercase tracking-wider">
+              <span className="material-symbols-outlined text-[18px]">public</span>
+              <span>Latest Karnataka Reported Price</span>
+            </div>
+            <p className="text-xs text-sky-900/80 dark:text-sky-200/80 font-medium">
+              <strong>{priceData.state_latest_reference.mandi}</strong>
+              {priceData.state_latest_reference.district
+                ? ` (${priceData.state_latest_reference.district})`
+                : ""}{" "}
+              • {priceData.state_latest_reference.date} • {priceData.state_latest_reference.source}
+            </p>
+          </div>
+          <div className="text-left sm:text-right shrink-0">
+            <div className="text-xl sm:text-2xl font-black text-sky-900 dark:text-sky-100 tabular-nums">
+              {formatCurrency(priceData.state_latest_reference.modal_price)}
+              <span className="text-xs font-bold text-sky-700 dark:text-sky-300 ml-1">/qtl</span>
+            </div>
+            <div className="text-[11px] font-semibold text-sky-700 dark:text-sky-300">
+              Range: {formatCurrency(priceData.state_latest_reference.min_price)} – {formatCurrency(priceData.state_latest_reference.max_price)}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Honest Notice Card replacing Forecast Fan Chart */}
       <div className="bg-surface-low dark:bg-surface-low-dark border border-divider dark:border-divider-dark rounded-3xl p-5 shadow-sm space-y-2">

@@ -455,6 +455,17 @@ export interface TodayPriceResponse {
   all_grades: GradePriceDetail[];
   notice?: string | null;
   is_stale: boolean;
+  freshness_status?: "live" | "stale";
+  days_old?: number;
+  state_latest_reference?: {
+    mandi: string;
+    district: string;
+    date: string;
+    min_price: number;
+    modal_price: number;
+    max_price: number;
+    source: string;
+  } | null;
   date?: string | null;
   source?: string | null;
 }
