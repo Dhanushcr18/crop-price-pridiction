@@ -1423,7 +1423,7 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
                               ? `PIN ${selectedPost.pincode} ನ ಪೋಸ್ಟ್ ಆಫೀಸ್ ಹಬ್‌ಗಳು ಮತ್ತು ಸುತ್ತಮುತ್ತಲಿನ ಗ್ರಾಮಗಳನ್ನು ತೋರಿಸಲಾಗಿದೆ.`
                               : language === "hi"
                               ? `PIN ${selectedPost.pincode} के डाकघर हब और आस-पास के गाँव दिखाए गए हैं।`
-                              : `Showing both India Post hubs and OpenStreetMap surrounding villages for PIN ${selectedPost.pincode}.`}
+                              : `Showing both India Post hubs and official LGD Karnataka surrounding villages for PIN ${selectedPost.pincode}.`}
                           </p>
                         )}
                       </div>

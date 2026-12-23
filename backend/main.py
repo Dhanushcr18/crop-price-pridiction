@@ -376,16 +376,34 @@ def get_area_overview(
 
 
 _pincode_villages_cache: Dict[str, Dict] = {}
+_lgd_pincode_map: Optional[Dict[str, List[str]]] = None
+
+
+def _get_lgd_pincode_map() -> Dict[str, List[str]]:
+    global _lgd_pincode_map
+    if _lgd_pincode_map is not None:
+        return _lgd_pincode_map
+    import json
+    lgd_path = os.path.join(
+        os.path.dirname(__file__), "..", "data", "master", "karnataka_pincode_villages.json"
+    )
+    if os.path.exists(lgd_path):
+        try:
+            with open(lgd_path, "r", encoding="utf-8") as f:
+                _lgd_pincode_map = json.load(f)
+                return _lgd_pincode_map
+        except Exception as e:
+            logger.warning(f"Failed to load LGD pincode map: {e}")
+    _lgd_pincode_map = {}
+    return _lgd_pincode_map
 
 
 @app.get("/api/locations/pincode-villages", tags=["Master Data"])
 def get_pincode_villages(
     pincode: str = Query(..., description="6-digit Indian PIN code e.g. '577550'"),
-    radius_m: int = Query(8500, ge=2000, le=15000, description="Search radius in meters for surrounding villages"),
 ):
-    """Returns BOTH India Post hubs (S.O/B.O) AND surrounding villages/hamlets from OpenStreetMap for a PIN code."""
+    """Returns BOTH India Post hubs (S.O/B.O) AND official LGD Karnataka revenue villages for a PIN code."""
     import json
-    import urllib.parse
     import urllib.request
 
     clean_pin = "".join(ch for ch in pincode if ch.isdigit())[:6]
@@ -395,9 +413,8 @@ def get_pincode_villages(
             detail="Please provide a valid 6-digit PIN code.",
         )
 
-    cache_key = f"{clean_pin}:{radius_m}"
-    if cache_key in _pincode_villages_cache:
-        return _pincode_villages_cache[cache_key]
+    if clean_pin in _pincode_villages_cache:
+        return _pincode_villages_cache[clean_pin]
 
     headers = {"User-Agent": "FarmerSellAdvisor/1.0"}
 
@@ -424,70 +441,21 @@ def get_pincode_villages(
     except Exception as e:
         logger.warning(f"India Post lookup failed for {clean_pin}: {e}")
 
-    # 2. Geocode PIN center using OpenStreetMap Nominatim
-    lat = None
-    lon = None
-    try:
-        nom_url = (
-            "https://nominatim.openstreetmap.org/search?"
-            + urllib.parse.urlencode({
-                "postalcode": clean_pin,
-                "country": "India",
-                "format": "json",
-                "limit": 1,
-            })
-        )
-        req = urllib.request.Request(nom_url, headers=headers)
-        with urllib.request.urlopen(req, timeout=8) as resp:
-            nom_data = json.loads(resp.read().decode("utf-8"))
-            if isinstance(nom_data, list) and nom_data:
-                lat = float(nom_data[0]["lat"])
-                lon = float(nom_data[0]["lon"])
-    except Exception as e:
-        logger.warning(f"Nominatim lookup failed for {clean_pin}: {e}")
-
-    # 3. Query Overpass API for ALL surrounding villages/hamlets around the PIN center
-    surrounding_villages: List[str] = []
-    if lat is not None and lon is not None:
-        overpass_q = (
-            f'[out:json][timeout:12];'
-            f'node["place"~"village|hamlet|town"](around:{radius_m},{lat},{lon});'
-            f'out tags;'
-        )
-        for base in [
-            "https://lz4.overpass-api.de/api/interpreter",
-            "https://overpass-api.de/api/interpreter",
-        ]:
-            try:
-                ov_url = f"{base}?{urllib.parse.urlencode({'data': overpass_q})}"
-                req = urllib.request.Request(ov_url, headers=headers)
-                with urllib.request.urlopen(req, timeout=14) as resp:
-                    ov_data = json.loads(resp.read().decode("utf-8"))
-                    seen_v = set()
-                    for elem in ov_data.get("elements") or []:
-                        tags = elem.get("tags") or {}
-                        name = str(tags.get("name:en") or tags.get("name") or "").strip()
-                        if not name:
-                            continue
-                        low = name.lower()
-                        if low in hub_names_lower or low in seen_v:
-                            continue
-                        seen_v.add(low)
-                        surrounding_villages.append(name)
-                    surrounding_villages.sort(key=lambda x: x.lower())
-                    break
-            except Exception as e:
-                logger.warning(f"Overpass lookup failed ({base}) for {clean_pin}: {e}")
+    # 2. Load official LGD Karnataka villages for this PIN code (instant, zero external timeouts!)
+    lgd_map = _get_lgd_pincode_map()
+    surrounding_villages = [
+        v for v in lgd_map.get(clean_pin, [])
+        if v.strip().lower() not in hub_names_lower
+    ]
 
     result = {
         "pincode": clean_pin,
-        "lat": lat,
-        "lon": lon,
         "post_office_hubs": post_office_hubs,
         "surrounding_villages": surrounding_villages,
+        "source": "Official LGD Karnataka Directory (Dec 2026) + India Post",
     }
     if post_office_hubs or surrounding_villages:
-        _pincode_villages_cache[cache_key] = result
+        _pincode_villages_cache[clean_pin] = result
     return result
 
 
