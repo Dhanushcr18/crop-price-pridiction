@@ -72,12 +72,58 @@ class AreaRepository:
             except Exception:
                 pass
         
+        # Use persistent PostgreSQL when DATABASE_URL is configured (survives Render redeploys/sleeps)
+        self.database_url = os.environ.get("DATABASE_URL", "").strip()
+        if self.database_url.startswith("postgres://"):
+            self.database_url = "postgresql://" + self.database_url[len("postgres://"):]
+        self.use_postgres = bool(self.database_url)
+
         # Ensure DB directory exists and schema is initialized
-        os.makedirs(os.path.dirname(self.db_path) or ".", exist_ok=True)
+        if not self.use_postgres:
+            os.makedirs(os.path.dirname(self.db_path) or ".", exist_ok=True)
         self._init_db()
 
+    def _connect(self):
+        """Return a database connection (PostgreSQL if DATABASE_URL set, else SQLite)."""
+        if self.use_postgres:
+            import psycopg2
+            return psycopg2.connect(self.database_url)
+        return sqlite3.connect(self.db_path)
+
+    def _exec(self, cursor, query: str, params: Tuple = ()):
+        """Execute a parameterized query cleanly on either PostgreSQL or SQLite."""
+        sql = query.replace("?", "%s") if self.use_postgres else query
+        return cursor.execute(sql, params)
+
     def _init_db(self):
-        """Initialize SQLite table for farmer area reports with migration for crop/taluk/village."""
+        """Initialize farmer_area_reports table in PostgreSQL or SQLite."""
+        if self.use_postgres:
+            conn = self._connect()
+            try:
+                cursor = conn.cursor()
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS farmer_area_reports (
+                        id SERIAL PRIMARY KEY,
+                        crop TEXT NOT NULL DEFAULT 'Onion',
+                        district TEXT NOT NULL,
+                        taluk TEXT NOT NULL DEFAULT '',
+                        village TEXT NOT NULL DEFAULT '',
+                        season TEXT NOT NULL,
+                        year TEXT NOT NULL,
+                        acres DOUBLE PRECISION NOT NULL,
+                        device_id_hash TEXT NOT NULL,
+                        created_at TEXT NOT NULL,
+                        updated_at TEXT NOT NULL,
+                        is_anomaly INTEGER DEFAULT 0,
+                        anomaly_reason TEXT,
+                        UNIQUE(device_id_hash, crop, district, taluk, village, season, year)
+                    )
+                """)
+                conn.commit()
+            finally:
+                conn.close()
+            return
+
         with sqlite3.connect(self.db_path) as conn:
             cursor = conn.cursor()
             cursor.execute(
@@ -217,11 +263,13 @@ class AreaRepository:
         is_anomaly = 0
         anomaly_reasons = []
 
-        with sqlite3.connect(self.db_path) as conn:
+        conn = self._connect()
+        try:
             cursor = conn.cursor()
 
             # Check frequency from this device
-            cursor.execute(
+            self._exec(
+                cursor,
                 "SELECT COUNT(*) FROM farmer_area_reports WHERE device_id_hash = ?",
                 (device_hash,)
             )
@@ -231,7 +279,8 @@ class AreaRepository:
                 anomaly_reasons.append("High report frequency from single device")
 
             # Check if updating an existing record
-            cursor.execute(
+            self._exec(
+                cursor,
                 """SELECT id, acres FROM farmer_area_reports
                    WHERE device_id_hash = ? AND LOWER(crop) = LOWER(?) AND district = ?
                      AND LOWER(taluk) = LOWER(?) AND LOWER(village) = LOWER(?)
@@ -246,27 +295,43 @@ class AreaRepository:
                     is_anomaly = 1
                     anomaly_reasons.append(f"Drastic acreage change ({prev_acres} -> {acres})")
 
-                cursor.execute("""
+                self._exec(cursor, """
                     UPDATE farmer_area_reports
                     SET acres = ?, updated_at = ?, is_anomaly = ?, anomaly_reason = ?
                     WHERE id = ?
                 """, (acres, now, is_anomaly, "; ".join(anomaly_reasons) if anomaly_reasons else None, record_id))
                 action = "updated"
             else:
-                cursor.execute("""
-                    INSERT INTO farmer_area_reports (
-                        crop, district, taluk, village, season, year, acres,
-                        device_id_hash, created_at, updated_at, is_anomaly, anomaly_reason
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, (
-                    matched_crop, matched_district, clean_taluk, clean_village,
-                    matched_season, str(year), acres, device_hash, now, now,
-                    is_anomaly, "; ".join(anomaly_reasons) if anomaly_reasons else None
-                ))
-                record_id = cursor.lastrowid
+                if self.use_postgres:
+                    self._exec(cursor, """
+                        INSERT INTO farmer_area_reports (
+                            crop, district, taluk, village, season, year, acres,
+                            device_id_hash, created_at, updated_at, is_anomaly, anomaly_reason
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        RETURNING id
+                    """, (
+                        matched_crop, matched_district, clean_taluk, clean_village,
+                        matched_season, str(year), acres, device_hash, now, now,
+                        is_anomaly, "; ".join(anomaly_reasons) if anomaly_reasons else None
+                    ))
+                    record_id = cursor.fetchone()[0]
+                else:
+                    self._exec(cursor, """
+                        INSERT INTO farmer_area_reports (
+                            crop, district, taluk, village, season, year, acres,
+                            device_id_hash, created_at, updated_at, is_anomaly, anomaly_reason
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """, (
+                        matched_crop, matched_district, clean_taluk, clean_village,
+                        matched_season, str(year), acres, device_hash, now, now,
+                        is_anomaly, "; ".join(anomaly_reasons) if anomaly_reasons else None
+                    ))
+                    record_id = cursor.lastrowid
                 action = "created"
 
             conn.commit()
+        finally:
+            conn.close()
 
         return {
             "status": "success",
@@ -295,9 +360,10 @@ class AreaRepository:
     ) -> Dict[str, Any]:
         """Aggregate farmer-reported acreage for a crop, district (and optional taluk/village), season, and year."""
         matched_crop = self.normalize_crop(crop)
-        with sqlite3.connect(self.db_path) as conn:
+        conn = self._connect()
+        try:
             cursor = conn.cursor()
-            cursor.execute("""
+            self._exec(cursor, """
                 SELECT COUNT(*), COALESCE(SUM(acres), 0.0)
                 FROM farmer_area_reports
                 WHERE LOWER(crop) = LOWER(?) AND LOWER(district) = LOWER(?) AND LOWER(season) = LOWER(?) AND year = ?
@@ -308,7 +374,7 @@ class AreaRepository:
             taluk_count = None
             taluk_acres = None
             if taluk and taluk.strip():
-                cursor.execute("""
+                self._exec(cursor, """
                     SELECT COUNT(*), COALESCE(SUM(acres), 0.0)
                     FROM farmer_area_reports
                     WHERE LOWER(crop) = LOWER(?) AND LOWER(district) = LOWER(?)
@@ -318,6 +384,8 @@ class AreaRepository:
                 t_c, t_a = cursor.fetchone()
                 taluk_count = int(t_c)
                 taluk_acres = float(t_a)
+        finally:
+            conn.close()
 
         return {
             "crop": matched_crop,
@@ -342,10 +410,11 @@ class AreaRepository:
     ) -> List[Dict[str, Any]]:
         """Return district-wise farmer report counts, total acres, and average acres for a crop/year."""
         matched_crop = self.normalize_crop(crop)
-        with sqlite3.connect(self.db_path) as conn:
+        conn = self._connect()
+        try:
             cursor = conn.cursor()
             if season and season.strip().lower() != "all":
-                cursor.execute("""
+                self._exec(cursor, """
                     SELECT district, COUNT(*), COALESCE(SUM(acres), 0.0), COALESCE(AVG(acres), 0.0)
                     FROM farmer_area_reports
                     WHERE LOWER(crop) = LOWER(?) AND LOWER(season) = LOWER(?) AND year = ?
@@ -354,7 +423,7 @@ class AreaRepository:
                     ORDER BY AVG(acres) DESC, COUNT(*) DESC
                 """, (matched_crop, season.strip(), str(year)))
             else:
-                cursor.execute("""
+                self._exec(cursor, """
                     SELECT district, COUNT(*), COALESCE(SUM(acres), 0.0), COALESCE(AVG(acres), 0.0)
                     FROM farmer_area_reports
                     WHERE LOWER(crop) = LOWER(?) AND year = ?
@@ -363,6 +432,8 @@ class AreaRepository:
                     ORDER BY AVG(acres) DESC, COUNT(*) DESC
                 """, (matched_crop, str(year)))
             rows = cursor.fetchall()
+        finally:
+            conn.close()
 
         return [
             {
@@ -382,16 +453,17 @@ class AreaRepository:
         taluk: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Fetch anonymized farmer submissions and statistics for FPO officer review."""
-        with sqlite3.connect(self.db_path) as conn:
+        conn = self._connect()
+        try:
             cursor = conn.cursor()
-            cursor.execute("""
+            self._exec(cursor, """
                 SELECT COUNT(*), COALESCE(SUM(acres), 0.0)
                 FROM farmer_area_reports
                 WHERE is_anomaly = 0
             """)
             valid_count, valid_acres = cursor.fetchone()
 
-            cursor.execute("""
+            self._exec(cursor, """
                 SELECT COUNT(*)
                 FROM farmer_area_reports
                 WHERE is_anomaly = 1
@@ -410,7 +482,7 @@ class AreaRepository:
             where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
             params.append(limit)
 
-            cursor.execute(f"""
+            self._exec(cursor, f"""
                 SELECT device_id_hash, acres, crop, district, taluk, village, season, year, is_anomaly, anomaly_reason, created_at
                 FROM farmer_area_reports
                 {where_sql}
@@ -418,6 +490,8 @@ class AreaRepository:
                 LIMIT ?
             """, tuple(params))
             rows = cursor.fetchall()
+        finally:
+            conn.close()
 
         submissions = []
         for r in rows:
@@ -488,11 +562,12 @@ class AreaRepository:
 
         where_sql = f"WHERE {' AND '.join(where_clauses)}"
 
-        with sqlite3.connect(self.db_path) as conn:
+        conn = self._connect()
+        try:
             cursor = conn.cursor()
 
             # Overall totals for the filtered selection
-            cursor.execute(f"""
+            self._exec(cursor, f"""
                 SELECT COUNT(*), COALESCE(SUM(acres), 0.0), COUNT(DISTINCT LOWER(crop))
                 FROM farmer_area_reports
                 {where_sql}
@@ -503,8 +578,8 @@ class AreaRepository:
             unique_crops = int(unique_crops or 0)
 
             # Crop-wise aggregation
-            cursor.execute(f"""
-                SELECT crop, COUNT(*), COALESCE(SUM(acres), 0.0), COALESCE(AVG(acres), 0.0),
+            self._exec(cursor, f"""
+                SELECT MIN(crop), COUNT(*), COALESCE(SUM(acres), 0.0), COALESCE(AVG(acres), 0.0),
                        COALESCE(MIN(acres), 0.0), COALESCE(MAX(acres), 0.0)
                 FROM farmer_area_reports
                 {where_sql}
@@ -514,8 +589,8 @@ class AreaRepository:
             crop_rows = cursor.fetchall()
 
             # Season-wise aggregation for the filtered selection
-            cursor.execute(f"""
-                SELECT season, COUNT(*), COALESCE(SUM(acres), 0.0)
+            self._exec(cursor, f"""
+                SELECT MIN(season), COUNT(*), COALESCE(SUM(acres), 0.0)
                 FROM farmer_area_reports
                 {where_sql}
                 GROUP BY LOWER(season)
@@ -532,8 +607,8 @@ class AreaRepository:
             if clean_year:
                 dist_where.append("year = ?")
                 dist_params.append(clean_year)
-            cursor.execute(f"""
-                SELECT district, COUNT(*), COALESCE(SUM(acres), 0.0), COUNT(DISTINCT LOWER(crop))
+            self._exec(cursor, f"""
+                SELECT MIN(district), COUNT(*), COALESCE(SUM(acres), 0.0), COUNT(DISTINCT LOWER(crop))
                 FROM farmer_area_reports
                 WHERE {' AND '.join(dist_where)}
                 GROUP BY LOWER(district)
@@ -556,14 +631,16 @@ class AreaRepository:
             if clean_year:
                 v_where.append("year = ?")
                 v_params.append(clean_year)
-            cursor.execute(f"""
-                SELECT district, taluk, village, COUNT(*), COALESCE(SUM(acres), 0.0), COUNT(DISTINCT LOWER(crop))
+            self._exec(cursor, f"""
+                SELECT MIN(district), MIN(taluk), MIN(village), COUNT(*), COALESCE(SUM(acres), 0.0), COUNT(DISTINCT LOWER(crop))
                 FROM farmer_area_reports
                 WHERE {' AND '.join(v_where)}
                 GROUP BY LOWER(district), LOWER(taluk), LOWER(village)
                 ORDER BY SUM(acres) DESC, COUNT(*) DESC
             """, tuple(v_params))
             village_rows = cursor.fetchall()
+        finally:
+            conn.close()
 
         crops_list = []
         for r in crop_rows:

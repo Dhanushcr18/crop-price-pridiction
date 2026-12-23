@@ -417,6 +417,17 @@ def get_area_overview(
     )
 
 
+@app.get("/api/area-reports/storage-status", tags=["Crop Area"])
+def get_area_storage_status():
+    """Reports whether farmer area reports are persisted to PostgreSQL or ephemeral SQLite."""
+    service = AdvisorService.get_instance()
+    is_pg = bool(getattr(service.area_repo, "use_postgres", False))
+    return {
+        "storage": "postgresql" if is_pg else "sqlite",
+        "persistent_across_redeploys": is_pg,
+    }
+
+
 _pincode_villages_cache: Dict[str, Dict] = {}
 _lgd_pincode_map: Optional[Dict[str, List[str]]] = None
 
