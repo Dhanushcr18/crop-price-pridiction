@@ -1,13 +1,15 @@
-"""Daily Karnataka mandi price sync script for GitHub Actions.
+"""Daily Karnataka mandi price sync script for ALL crops (GitHub Actions).
 
-Fetches latest real Karnataka records from data.gov.in (resource 9ef84268),
-saves raw snapshots under data/raw/crawled/data_gov_in/<date>/, and merges
+Fetches ALL latest real Karnataka records across every crop and mandi from
+data.gov.in (resource 9ef84268) with retries, backoff, and full pagination.
+Saves raw snapshots under data/raw/crawled/data_gov_in/<date>/ and merges
 new rows into data/processed/karnataka_history.parquet.
 """
 
 import json
 import os
 import sys
+import time
 from datetime import datetime
 from typing import Dict, List
 
@@ -18,15 +20,37 @@ RESOURCE_ID = "9ef84268-d588-465a-a308-a864a43d0070"
 API_URL = f"https://api.data.gov.in/resource/{RESOURCE_ID}"
 HIST_PATH = os.path.join("data", "processed", "karnataka_history.parquet")
 PAGE_LIMIT = 500
-MAX_PAGES = 4
-TIMEOUT_SECONDS = 30
+MAX_PAGES = 20  # up to 10,000 records/day covering ALL crops & mandis in Karnataka
+MAX_RETRIES = 3
+TIMEOUT_SECONDS = 45
 
 
-def fetch_karnataka_records(api_key: str) -> List[Dict]:
-    """Fetch Karnataka mandi price records with pagination and retry."""
+def fetch_page_with_retry(params: Dict, page_num: int) -> Dict:
+    """Fetch a single page from data.gov.in with exponential backoff."""
+    for attempt in range(1, MAX_RETRIES + 1):
+        try:
+            resp = requests.get(API_URL, params=params, timeout=TIMEOUT_SECONDS)
+            if resp.status_code == 200:
+                return resp.json()
+            print(f"[WARN] Page {page_num} attempt {attempt}: HTTP {resp.status_code}")
+        except Exception as exc:
+            print(f"[WARN] Page {page_num} attempt {attempt} failed: {exc}")
+        if attempt < MAX_RETRIES:
+            wait_s = attempt * 5
+            print(f"[INFO] Retrying page {page_num} in {wait_s}s...")
+            time.sleep(wait_s)
+    return {}
+
+
+def fetch_all_karnataka_records(api_key: str) -> List[Dict]:
+    """Fetch ALL Karnataka mandi price records across ALL crops (no commodity filter)."""
     all_records: List[Dict] = []
+    total_available = None
+
     for page in range(MAX_PAGES):
         offset = page * PAGE_LIMIT
+        if total_available is not None and offset >= total_available:
+            break
         params = {
             "api-key": api_key,
             "format": "json",
@@ -34,22 +58,28 @@ def fetch_karnataka_records(api_key: str) -> List[Dict]:
             "limit": PAGE_LIMIT,
             "filters[state]": "Karnataka",
         }
-        try:
-            resp = requests.get(API_URL, params=params, timeout=TIMEOUT_SECONDS)
-            if resp.status_code != 200:
-                print(f"[WARN] data.gov.in returned HTTP {resp.status_code} at offset={offset}")
-                break
-            payload = resp.json()
-            recs = payload.get("records", [])
-            if not recs:
-                break
-            all_records.extend(recs)
-            print(f"[INFO] Page {page + 1}: fetched {len(recs)} records (total so far: {len(all_records)})")
-            if len(recs) < PAGE_LIMIT:
-                break
-        except Exception as exc:
-            print(f"[WARN] Request failed at offset={offset}: {exc}")
+        payload = fetch_page_with_retry(params, page + 1)
+        if not payload:
             break
+
+        if total_available is None and payload.get("total") is not None:
+            try:
+                total_available = int(payload["total"])
+                print(f"[INFO] Total Karnataka records available on data.gov.in: {total_available}")
+            except Exception:
+                pass
+
+        recs = payload.get("records", [])
+        if not recs:
+            break
+
+        all_records.extend(recs)
+        print(f"[INFO] Page {page + 1}: fetched {len(recs)} records (total fetched: {len(all_records)})")
+
+        if len(recs) < PAGE_LIMIT:
+            break
+        time.sleep(1.0)
+
     return all_records
 
 
@@ -88,12 +118,12 @@ def main() -> int:
         print("[WARN] DATA_GOV_API_KEY is not set. Skipping live sync.")
         return 0
 
-    records = fetch_karnataka_records(api_key)
+    records = fetch_all_karnataka_records(api_key)
     if not records:
         print("[INFO] No new records fetched from data.gov.in (API may be slow/unavailable). Leaving parquet unchanged.")
         return 0
 
-    # Save raw daily snapshot
+    # Save raw daily snapshot (all crops)
     today_str = datetime.utcnow().strftime("%Y-%m-%d")
     out_dir = os.path.join("data", "raw", "crawled", "data_gov_in", today_str)
     os.makedirs(out_dir, exist_ok=True)
@@ -106,6 +136,11 @@ def main() -> int:
     if new_df.empty:
         print("[INFO] No valid price rows parsed from fetched records.")
         return 0
+
+    unique_crops = new_df["crop"].nunique()
+    unique_mandis = new_df["mandi"].nunique()
+    dates_found = sorted(new_df["date"].dt.strftime("%Y-%m-%d").unique().tolist())
+    print(f"[INFO] Parsed {len(new_df)} valid rows across {unique_crops} crops and {unique_mandis} mandis. Dates: {dates_found}")
 
     if os.path.exists(HIST_PATH):
         hist_df = pd.read_parquet(HIST_PATH)
@@ -124,7 +159,11 @@ def main() -> int:
 
     after_len = len(merged)
     after_max = str(merged["date"].max())[:10]
-    print(f"[OK] Parquet updated: {before_len} -> {after_len} rows (+{after_len - before_len}), max date: {before_max} -> {after_max}")
+    print(
+        f"[OK] Parquet updated for ALL crops: {before_len} -> {after_len} rows "
+        f"(+{after_len - before_len}), crops synced={unique_crops}, "
+        f"mandis synced={unique_mandis}, max date: {before_max} -> {after_max}"
+    )
     return 0
 
 

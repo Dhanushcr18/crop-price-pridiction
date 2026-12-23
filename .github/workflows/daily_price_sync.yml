@@ -1,9 +1,10 @@
-name: Daily Karnataka Mandi Price Sync
+name: Daily Karnataka Mandi Price Sync (All Crops)
 
 on:
   schedule:
-    # Runs daily at 08:00 AM IST (02:30 AM UTC)
+    # Runs twice daily: 08:00 AM IST (02:30 UTC) and 06:00 PM IST (12:30 UTC)
     - cron: "30 2 * * *"
+    - cron: "30 12 * * *"
   workflow_dispatch:
 
 permissions:
@@ -25,7 +26,7 @@ jobs:
       - name: Install dependencies
         run: pip install --no-cache-dir pandas pyarrow requests
 
-      - name: Fetch and merge latest Karnataka mandi prices
+      - name: Fetch and merge latest Karnataka mandi prices (ALL crops)
         env:
           DATA_GOV_API_KEY: ${{ secrets.DATA_GOV_API_KEY }}
         run: python scripts/sync_daily_prices.py
@@ -36,7 +37,7 @@ jobs:
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add data/processed/karnataka_history.parquet data/raw/crawled/data_gov_in
-            git commit -m "chore: daily Karnataka mandi price sync ($(date -u +'%Y-%m-%d'))"
+            git commit -m "chore: daily Karnataka mandi price sync for all crops ($(date -u +'%Y-%m-%d'))"
             git push
           else
             echo "No new price changes to commit."
