@@ -30,6 +30,7 @@ import {
   CloudRain,
   Snowflake,
   PieChart,
+  Trash2,
 } from "lucide-react";
 import { getCropIconComponent, OnionIcon } from "./ui/Icons";
 import { CropAreaOverview } from "./CropAreaOverview";
@@ -46,6 +47,9 @@ import {
   getSupplyPriceOutlook,
   getOfficerReview,
   getCrops,
+  getMyAreaReports,
+  deleteAreaReport,
+  MyAreaReportItem,
 } from "../lib/api";
 import {
   fetchPostOfficesByName,
@@ -215,6 +219,9 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
 
   // UI helpers
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [myReports, setMyReports] = useState<MyAreaReportItem[]>([]);
+  const [deletingReportId, setDeletingReportId] = useState<number | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [feedbackVote, setFeedbackVote] = useState<"helpful" | "not-helpful" | null>(null);
   const [isDuplicateDetected, setIsDuplicateDetected] = useState(false);
 
@@ -578,6 +585,7 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
 
       await loadAreaAndOutlook(district, season, year, selectedCrop, taluk, village, true);
       await loadOfficerData(district, selectedCrop, taluk);
+      await loadMyReports();
       showToast(
         language === "kn"
           ? "ನಿಮ್ಮ ಬೆಳೆ ವರದಿ ಯಶಸ್ವಿಯಾಗಿ ದಾಖಲಾಗಿದೆ!"
@@ -591,6 +599,64 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
       setLoading(false);
     }
   };
+
+  const loadMyReports = async () => {
+    try {
+      const devId = getDeviceId();
+      const rows = await getMyAreaReports(devId);
+      setMyReports(rows);
+    } catch {
+      // ignore if offline
+    }
+  };
+
+  useEffect(() => {
+    loadMyReports();
+  }, []);
+
+  const handleDeleteMyReport = async (reportId: number) => {
+    setDeletingReportId(reportId);
+    setErrorMsg(null);
+    try {
+      const devId = getDeviceId();
+      await deleteAreaReport(reportId, devId);
+      setConfirmDeleteId(null);
+      await loadMyReports();
+      await loadAreaAndOutlook(district, season, year, selectedCrop, taluk, village, false);
+      await loadOfficerData(district, selectedCrop, taluk);
+      showToast(
+        language === "kn"
+          ? "ನಿಮ್ಮ ವರದಿಯನ್ನು ಅಳಿಸಲಾಗಿದೆ."
+          : language === "hi"
+          ? "आपकी प्रविष्टि हटा दी गई है।"
+          : "Your report has been deleted."
+      );
+    } catch (err: any) {
+      setErrorMsg(err?.message || "Could not delete report.");
+    } finally {
+      setDeletingReportId(null);
+    }
+  };
+
+  const currentUserReport = useMemo(() => {
+    const cropL = selectedCrop.toLowerCase();
+    const distL = district.toLowerCase();
+    const talukL = taluk.toLowerCase();
+    const villageL = village.toLowerCase();
+    const seasonL = season.toLowerCase();
+    const yearStr = String(year);
+    return (
+      myReports.find(
+        (r) =>
+          r.crop.toLowerCase() === cropL &&
+          r.district.toLowerCase() === distL &&
+          r.taluk.toLowerCase() === talukL &&
+          r.village.toLowerCase() === villageL &&
+          r.season.toLowerCase() === seasonL &&
+          String(r.year) === yearStr
+      ) || null
+    );
+  }, [myReports, selectedCrop, district, taluk, village, season, year]);
 
   const handleReadAloud = (textToRead: string) => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) {
@@ -1809,20 +1875,65 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
                   </p>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleReadAloud(
-                      `${getCropLabel(selectedCropObj)}, ${placeLabel}. ${acres} acres. ${
-                        priceOutlook?.supply_summary_sentence || ""
-                      }`
+                <div className="self-start md:self-center flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleReadAloud(
+                        `${getCropLabel(selectedCropObj)}, ${placeLabel}. ${acres} acres. ${
+                          priceOutlook?.supply_summary_sentence || ""
+                        }`
+                      )
+                    }
+                    className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-xs sm:text-sm transition-colors"
+                  >
+                    <Volume2 className="w-4 h-4 text-emerald-300" />
+                    <span>{t.readAloud}</span>
+                  </button>
+
+                  {currentUserReport && (
+                    confirmDeleteId === currentUserReport.id ? (
+                      <div className="flex items-center gap-1.5 bg-red-950/70 border border-red-400/50 rounded-xl px-2.5 py-1.5">
+                        <button
+                          type="button"
+                          disabled={deletingReportId === currentUserReport.id}
+                          onClick={() => handleDeleteMyReport(currentUserReport.id)}
+                          className="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold text-xs disabled:opacity-60"
+                        >
+                          {deletingReportId === currentUserReport.id
+                            ? "..."
+                            : language === "kn"
+                            ? "ಖಚಿತ ಅಳಿಸಿ"
+                            : language === "hi"
+                            ? "हटाएं"
+                            : "Confirm Delete"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="px-2 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-white font-bold text-xs"
+                        >
+                          {language === "kn" ? "ರದ್ದು" : language === "hi" ? "रद्द" : "Cancel"}
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(currentUserReport.id)}
+                        className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-red-600/85 hover:bg-red-600 text-white font-bold text-xs sm:text-sm transition-colors"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                        <span>
+                          {language === "kn"
+                            ? "ನನ್ನ ವರದಿ ಅಳಿಸಿ"
+                            : language === "hi"
+                            ? "मेरी प्रविष्टि हटाएं"
+                            : "Delete My Entry"}
+                        </span>
+                      </button>
                     )
-                  }
-                  className="self-start md:self-center flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-xs sm:text-sm transition-colors shrink-0"
-                >
-                  <Volume2 className="w-4 h-4 text-emerald-300" />
-                  <span>{t.readAloud}</span>
-                </button>
+                  )}
+                </div>
               </div>
 
               {/* 3 SIMPLE FARMER CARDS */}
@@ -1931,6 +2042,77 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
                   </p>
                 </div>
               </div>
+
+              {/* MY SUBMITTED REPORTS (ONLY THIS USER CAN DELETE THEIR OWN) */}
+              {myReports.length > 0 && (
+                <div className="bg-white dark:bg-fsa-surfaceDark rounded-3xl p-5 sm:p-6 border border-stone-200 dark:border-stone-800 shadow-sm space-y-3">
+                  <h3 className="text-base sm:text-lg font-extrabold text-stone-900 dark:text-white flex items-center gap-2">
+                    <Trash2 className="w-4 h-4 text-red-600" />
+                    <span>
+                      {language === "kn"
+                        ? "ನೀವು ದಾಖಲಿಸಿದ ವರದಿಗಳು (ಅಳಿಸಬಹುದು)"
+                        : language === "hi"
+                        ? "आपकी दर्ज की गई प्रविष्टियां (हटा सकते हैं)"
+                        : "Your Added Reports (Delete anytime)"}
+                    </span>
+                  </h3>
+                  <div className="divide-y divide-stone-100 dark:divide-stone-800">
+                    {myReports.map((rep) => (
+                      <div
+                        key={rep.id}
+                        className="py-3 flex flex-wrap items-center justify-between gap-3"
+                      >
+                        <div className="space-y-0.5">
+                          <p className="text-sm font-bold text-stone-900 dark:text-white">
+                            {rep.crop} • {rep.acres} {t.acresLabel}
+                          </p>
+                          <p className="text-xs text-stone-500 dark:text-stone-400">
+                            {[rep.district, rep.taluk, rep.village].filter(Boolean).join(" • ")} •{" "}
+                            {rep.season} {rep.year}
+                          </p>
+                        </div>
+
+                        {confirmDeleteId === rep.id ? (
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              disabled={deletingReportId === rep.id}
+                              onClick={() => handleDeleteMyReport(rep.id)}
+                              className="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold disabled:opacity-60"
+                            >
+                              {deletingReportId === rep.id
+                                ? "..."
+                                : language === "kn"
+                                ? "ಖಚಿತ ಅಳಿಸಿ"
+                                : language === "hi"
+                                ? "हटाएं"
+                                : "Confirm"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(null)}
+                              className="px-2.5 py-1.5 rounded-xl border border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-300 text-xs font-bold"
+                            >
+                              {language === "kn" ? "ರದ್ದು" : language === "hi" ? "रद्द" : "Cancel"}
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(rep.id)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300 hover:bg-red-100 text-xs font-bold transition-colors"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>
+                              {language === "kn" ? "ಅಳಿಸಿ" : language === "hi" ? "हटाएं" : "Delete"}
+                            </span>
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* DISTRICT-WISE AVERAGE ACRES & PREDICTED PRICE GRAPH */}
               {(() => {

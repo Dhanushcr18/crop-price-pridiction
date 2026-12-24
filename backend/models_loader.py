@@ -1505,6 +1505,14 @@ class AdvisorService:
             district=district, limit=limit, crop=crop, taluk=taluk
         )
 
+    def get_my_area_reports(self, device_id: str) -> List[Dict[str, Any]]:
+        """Returns crop area reports belonging strictly to the given device_id."""
+        return self.area_repo.get_reports_by_device(device_id=device_id)
+
+    def delete_area_report(self, report_id: int, device_id: str) -> bool:
+        """Deletes a crop area report only if it belongs to the given device_id."""
+        return self.area_repo.delete_report_by_device(report_id=report_id, device_id=device_id)
+
     def get_area_overview(
         self,
         district: Optional[str] = None,

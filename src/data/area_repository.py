@@ -521,6 +521,59 @@ class AreaRepository:
             "submissions": submissions
         }
 
+    def get_reports_by_device(self, device_id: str) -> List[Dict[str, Any]]:
+        """Return only the area reports submitted by this specific device_id (hashed)."""
+        if not device_id or not str(device_id).strip():
+            return []
+        dev_hash = self.hash_device_id(str(device_id).strip())
+        conn = self._connect()
+        try:
+            cursor = conn.cursor()
+            self._exec(cursor, """
+                SELECT id, crop, district, taluk, village, season, year, acres, is_anomaly, created_at, updated_at
+                FROM farmer_area_reports
+                WHERE device_id_hash = ?
+                ORDER BY updated_at DESC, id DESC
+            """, (dev_hash,))
+            rows = cursor.fetchall()
+        finally:
+            conn.close()
+
+        return [
+            {
+                "id": int(r[0]),
+                "crop": str(r[1] or "Onion"),
+                "district": str(r[2]),
+                "taluk": str(r[3] or ""),
+                "village": str(r[4] or ""),
+                "season": str(r[5]),
+                "year": str(r[6]),
+                "acres": float(r[7]),
+                "is_anomaly": bool(r[8]),
+                "created_at": str(r[9]),
+                "updated_at": str(r[10]),
+            }
+            for r in rows
+        ]
+
+    def delete_report_by_device(self, report_id: int, device_id: str) -> bool:
+        """Delete a single report ONLY if it belongs to the given device_id."""
+        if not device_id or not str(device_id).strip():
+            return False
+        dev_hash = self.hash_device_id(str(device_id).strip())
+        conn = self._connect()
+        try:
+            cursor = conn.cursor()
+            self._exec(cursor, """
+                DELETE FROM farmer_area_reports
+                WHERE id = ? AND device_id_hash = ?
+            """, (int(report_id), dev_hash))
+            deleted = cursor.rowcount > 0
+            conn.commit()
+            return deleted
+        finally:
+            conn.close()
+
     def get_crop_area_overview(
         self,
         district: Optional[str] = None,

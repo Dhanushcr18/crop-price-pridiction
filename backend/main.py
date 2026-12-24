@@ -98,6 +98,15 @@ async def lifespan(app: FastAPI):
     try:
         AdvisorService.get_instance()
         logger.info("Advisor models and services initialized successfully.")
+        from backend.auth import is_using_postgres as auth_uses_postgres
+        if auth_uses_postgres():
+            logger.info("Persistent PostgreSQL enabled for farmer area reports and auth accounts.")
+        else:
+            logger.warning(
+                "DATABASE_URL is NOT set! Using local SQLite (data/area_reports.db & data/farmers.db). "
+                "On cloud hosts like Render, local SQLite data IS WIPED on every redeploy or restart. "
+                "Set DATABASE_URL to a PostgreSQL database URL to keep data permanently."
+            )
     except Exception as e:
         logger.error(f"Error during service initialization: {e}", exc_info=True)
     yield
@@ -128,7 +137,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
     allow_credentials=True,
-    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
 )
 
@@ -417,14 +426,44 @@ def get_area_overview(
     )
 
 
+@app.get("/api/area-reports/mine", tags=["Crop Area"])
+def get_my_area_reports(
+    device_id: str = Query(..., min_length=1, max_length=200, description="Device ID of the submitting farmer"),
+):
+    """Returns only the crop area reports added by this specific user/device."""
+    service = AdvisorService.get_instance()
+    return {"reports": service.get_my_area_reports(device_id=device_id)}
+
+
+@app.delete("/api/area-report/{report_id}", tags=["Crop Area"])
+def delete_area_report(
+    report_id: int,
+    device_id: str = Query(..., min_length=1, max_length=200, description="Device ID of the submitting farmer"),
+):
+    """Deletes a crop area report ONLY if it belongs to the requesting user/device."""
+    service = AdvisorService.get_instance()
+    deleted = service.delete_area_report(report_id=report_id, device_id=device_id)
+    if not deleted:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Report not found or you do not have permission to delete it.",
+        )
+    return {"deleted": True, "id": report_id}
+
+
 @app.get("/api/area-reports/storage-status", tags=["Crop Area"])
 def get_area_storage_status():
-    """Reports whether farmer area reports are persisted to PostgreSQL or ephemeral SQLite."""
+    """Reports whether farmer area reports and auth accounts are persisted to PostgreSQL or ephemeral SQLite."""
+    from backend.auth import is_using_postgres as auth_uses_postgres
+
     service = AdvisorService.get_instance()
-    is_pg = bool(getattr(service.area_repo, "use_postgres", False))
+    area_pg = bool(getattr(service.area_repo, "use_postgres", False))
+    auth_pg = auth_uses_postgres()
     return {
-        "storage": "postgresql" if is_pg else "sqlite",
-        "persistent_across_redeploys": is_pg,
+        "storage": "postgresql" if area_pg else "sqlite",
+        "area_storage": "postgresql" if area_pg else "sqlite",
+        "auth_storage": "postgresql" if auth_pg else "sqlite",
+        "persistent_across_redeploys": area_pg and auth_pg,
     }
 
 

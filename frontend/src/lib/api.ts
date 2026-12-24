@@ -150,17 +150,21 @@ export async function getModelReport(): Promise<ModelReportResponse> {
   return fetchWithCache<ModelReportResponse>(`${API_BASE}/api/model-report`, "model_report");
 }
 
-export async function submitAreaReport(req: AreaReportRequest): Promise<AreaReportResponse> {
-  const res = await fetch(`${API_BASE}/api/area-report`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(req),
-  });
-  if (!res.ok) {
-    const errorBody = await res.json().catch(() => ({}));
-    throw new Error(errorBody.detail || `Failed to submit area report (${res.status})`);
-  }
-  // Immediately invalidate cached area overview / summary entries so fresh totals show right away
+export interface MyAreaReportItem {
+  id: number;
+  crop: string;
+  district: string;
+  taluk: string;
+  village: string;
+  season: string;
+  year: string;
+  acres: number;
+  is_anomaly: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+function clearAreaCaches() {
   if (typeof window !== "undefined") {
     try {
       const keysToRemove: string[] = [];
@@ -180,6 +184,46 @@ export async function submitAreaReport(req: AreaReportRequest): Promise<AreaRepo
       // ignore storage errors
     }
   }
+}
+
+export async function getMyAreaReports(deviceId: string): Promise<MyAreaReportItem[]> {
+  if (!deviceId) return [];
+  const res = await fetch(
+    `${API_BASE}/api/area-reports/mine?device_id=${encodeURIComponent(deviceId)}&_t=${Date.now()}`,
+    { cache: "no-store" }
+  );
+  if (!res.ok) {
+    throw new Error(`Failed to load your reports (${res.status})`);
+  }
+  const data = await res.json();
+  return Array.isArray(data?.reports) ? data.reports : [];
+}
+
+export async function deleteAreaReport(reportId: number, deviceId: string): Promise<{ deleted: boolean; id: number }> {
+  const res = await fetch(
+    `${API_BASE}/api/area-report/${encodeURIComponent(String(reportId))}?device_id=${encodeURIComponent(deviceId)}`,
+    { method: "DELETE" }
+  );
+  if (!res.ok) {
+    const errorBody = await res.json().catch(() => ({}));
+    throw new Error(errorBody.detail || `Failed to delete report (${res.status})`);
+  }
+  clearAreaCaches();
+  return res.json();
+}
+
+export async function submitAreaReport(req: AreaReportRequest): Promise<AreaReportResponse> {
+  const res = await fetch(`${API_BASE}/api/area-report`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(req),
+  });
+  if (!res.ok) {
+    const errorBody = await res.json().catch(() => ({}));
+    throw new Error(errorBody.detail || `Failed to submit area report (${res.status})`);
+  }
+  // Immediately invalidate cached area overview / summary entries so fresh totals show right away
+  clearAreaCaches();
   return res.json();
 }
 

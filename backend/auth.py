@@ -15,10 +15,13 @@ import re
 import hmac
 import time
 import hashlib
+import logging
 import secrets
 import sqlite3
 from datetime import datetime, timedelta
 from typing import Optional, Dict, Any, Tuple
+
+logger = logging.getLogger(__name__)
 
 DB_PATH = os.path.join("data", "farmers.db")
 SESSION_TTL_DAYS = 30
@@ -26,6 +29,18 @@ MAX_FAILED_LOGINS = 5
 LOCKOUT_SECONDS = 900  # 15 minutes
 _DUMMY_SALT = "00" * 16
 _failed_logins: Dict[str, Tuple[int, float]] = {}  # phone -> (count, first_failure_ts)
+_pg_initialized = False
+
+
+def get_database_url() -> str:
+    url = os.environ.get("DATABASE_URL", "").strip()
+    if url.startswith("postgres://"):
+        url = "postgresql://" + url[len("postgres://"):]
+    return url
+
+
+def is_using_postgres() -> bool:
+    return bool(get_database_url())
 
 
 def _hash_token(token: str) -> str:
@@ -58,7 +73,47 @@ def _record_failed_login(phone: str) -> None:
         _failed_logins[phone] = (entry[0] + 1, entry[1])
 
 
-def _get_conn() -> sqlite3.Connection:
+def _get_conn():
+    """Return a database connection (PostgreSQL if DATABASE_URL is set, else SQLite)."""
+    global _pg_initialized
+    db_url = get_database_url()
+    if db_url:
+        import psycopg2
+        from psycopg2.extras import RealDictCursor
+
+        conn = psycopg2.connect(db_url, cursor_factory=RealDictCursor)
+        if not _pg_initialized:
+            cur = conn.cursor()
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS farmers (
+                    id SERIAL PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    phone TEXT NOT NULL UNIQUE,
+                    pin_hash TEXT NOT NULL,
+                    salt TEXT NOT NULL,
+                    default_mandi TEXT,
+                    default_crop TEXT,
+                    created_at TEXT NOT NULL
+                )
+                """
+            )
+            cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS sessions (
+                    token TEXT PRIMARY KEY,
+                    farmer_id INTEGER NOT NULL REFERENCES farmers(id) ON DELETE CASCADE,
+                    created_at TEXT NOT NULL,
+                    expires_at TEXT NOT NULL
+                )
+                """
+            )
+            conn.commit()
+            cur.close()
+            _pg_initialized = True
+            logger.info("Auth database connected to persistent PostgreSQL.")
+        return conn
+
     os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
@@ -92,6 +147,14 @@ def _get_conn() -> sqlite3.Connection:
     return conn
 
 
+def _exec(conn, query: str, params: Tuple = ()):
+    if is_using_postgres():
+        cur = conn.cursor()
+        cur.execute(query.replace("?", "%s"), params)
+        return cur
+    return conn.execute(query, params)
+
+
 def _normalize_phone(phone: str) -> str:
     digits = re.sub(r"\D", "", phone or "")
     if len(digits) == 12 and digits.startswith("91"):
@@ -112,7 +175,7 @@ def _hash_pin(pin: str, salt: str) -> str:
     ).hex()
 
 
-def _row_to_profile(row: sqlite3.Row) -> Dict[str, Any]:
+def _row_to_profile(row: Any) -> Dict[str, Any]:
     return {
         "id": row["id"],
         "name": row["name"],
@@ -148,31 +211,45 @@ def register_farmer(
 
     conn = _get_conn()
     try:
-        existing = conn.execute(
-            "SELECT id FROM farmers WHERE phone = ?", (clean_phone,)
+        existing = _exec(
+            conn, "SELECT id FROM farmers WHERE phone = ?", (clean_phone,)
         ).fetchone()
         if existing:
             raise ValueError("An account with this mobile number already exists. Please log in.")
 
-        cur = conn.execute(
-            """
-            INSERT INTO farmers (name, phone, pin_hash, salt, default_mandi, default_crop, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-            """,
-            (clean_name, clean_phone, pin_hash, salt, clean_mandi, clean_crop, now),
-        )
-        farmer_id = cur.lastrowid
+        if is_using_postgres():
+            cur = _exec(
+                conn,
+                """
+                INSERT INTO farmers (name, phone, pin_hash, salt, default_mandi, default_crop, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                RETURNING id
+                """,
+                (clean_name, clean_phone, pin_hash, salt, clean_mandi, clean_crop, now),
+            )
+            farmer_id = cur.fetchone()["id"]
+        else:
+            cur = _exec(
+                conn,
+                """
+                INSERT INTO farmers (name, phone, pin_hash, salt, default_mandi, default_crop, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (clean_name, clean_phone, pin_hash, salt, clean_mandi, clean_crop, now),
+            )
+            farmer_id = cur.lastrowid
 
         raw_token = secrets.token_hex(32)
         token_hash = _hash_token(raw_token)
         expires_at = (datetime.utcnow() + timedelta(days=SESSION_TTL_DAYS)).isoformat()
-        conn.execute(
+        _exec(
+            conn,
             "INSERT INTO sessions (token, farmer_id, created_at, expires_at) VALUES (?, ?, ?, ?)",
             (token_hash, farmer_id, now, expires_at),
         )
         conn.commit()
 
-        row = conn.execute("SELECT * FROM farmers WHERE id = ?", (farmer_id,)).fetchone()
+        row = _exec(conn, "SELECT * FROM farmers WHERE id = ?", (farmer_id,)).fetchone()
         return {"token": raw_token, "farmer": _row_to_profile(row)}
     finally:
         conn.close()
@@ -188,8 +265,8 @@ def login_farmer(phone: str, pin: str) -> Dict[str, Any]:
 
     conn = _get_conn()
     try:
-        row = conn.execute(
-            "SELECT * FROM farmers WHERE phone = ?", (clean_phone,)
+        row = _exec(
+            conn, "SELECT * FROM farmers WHERE phone = ?", (clean_phone,)
         ).fetchone()
         if not row:
             # Perform dummy PBKDF2 work to mitigate timing-based account enumeration
@@ -208,12 +285,13 @@ def login_farmer(phone: str, pin: str) -> Dict[str, Any]:
         raw_token = secrets.token_hex(32)
         token_hash = _hash_token(raw_token)
         expires_at = (datetime.utcnow() + timedelta(days=SESSION_TTL_DAYS)).isoformat()
-        conn.execute(
+        _exec(
+            conn,
             "INSERT INTO sessions (token, farmer_id, created_at, expires_at) VALUES (?, ?, ?, ?)",
             (token_hash, row["id"], now, expires_at),
         )
         # Opportunistically clean expired sessions
-        conn.execute("DELETE FROM sessions WHERE expires_at < ?", (now,))
+        _exec(conn, "DELETE FROM sessions WHERE expires_at < ?", (now,))
         conn.commit()
         return {"token": raw_token, "farmer": _row_to_profile(row)}
     finally:
@@ -226,7 +304,8 @@ def get_farmer_by_token(token: str) -> Optional[Dict[str, Any]]:
     token_hash = _hash_token(token)
     conn = _get_conn()
     try:
-        row = conn.execute(
+        row = _exec(
+            conn,
             """
             SELECT f.*, s.expires_at, s.token AS stored_token
             FROM sessions s
@@ -238,7 +317,7 @@ def get_farmer_by_token(token: str) -> Optional[Dict[str, Any]]:
         if not row:
             return None
         if row["expires_at"] < datetime.utcnow().isoformat():
-            conn.execute("DELETE FROM sessions WHERE token = ?", (row["stored_token"],))
+            _exec(conn, "DELETE FROM sessions WHERE token = ?", (row["stored_token"],))
             conn.commit()
             return None
         return _row_to_profile(row)
@@ -252,7 +331,7 @@ def logout_farmer(token: str) -> None:
     token_hash = _hash_token(token)
     conn = _get_conn()
     try:
-        conn.execute("DELETE FROM sessions WHERE token = ? OR token = ?", (token_hash, token))
+        _exec(conn, "DELETE FROM sessions WHERE token = ? OR token = ?", (token_hash, token))
         conn.commit()
     finally:
         conn.close()
