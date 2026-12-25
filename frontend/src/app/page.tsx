@@ -721,8 +721,14 @@ export default function HomePage() {
               <span>{t.stationDepartment}</span>
             </div>
 
-            <div className="w-24 h-24 rounded-3xl bg-primary text-white flex items-center justify-center shadow-touch">
-              <OnionIcon size={48} />
+            <div className="w-64 sm:w-72 md:w-80 mx-auto rounded-3xl dark:bg-white/95 dark:p-4 dark:shadow-sm flex items-center justify-center">
+              <img
+                src="/logo.png"
+                alt="Farmer Sell Advisor"
+                width={320}
+                height={214}
+                className="w-full h-auto object-contain drop-shadow-sm"
+              />
             </div>
 
             <div className="space-y-2 max-w-2xl">

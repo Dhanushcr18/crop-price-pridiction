@@ -160,10 +160,14 @@ export default function LoginPage() {
       <main className="flex-1 flex items-center justify-center px-4 py-10">
         <div className="w-full max-w-md bg-white dark:bg-surface-dark border border-divider dark:border-divider-dark rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
           <div className="text-center space-y-1">
-            <div className="w-14 h-14 mx-auto rounded-2xl bg-primary/10 text-primary flex items-center justify-center mb-2">
-              <span className="material-symbols-outlined text-[32px]">
-                account_circle
-              </span>
+            <div className="w-16 h-16 mx-auto rounded-2xl bg-white border border-divider/70 dark:border-divider-dark shadow-sm flex items-center justify-center p-1.5 mb-2">
+              <img
+                src="/logo-mark.png"
+                alt="Farmer Sell Advisor"
+                width={52}
+                height={52}
+                className="w-full h-full object-contain"
+              />
             </div>
             <h2 className="text-2xl font-black">
               {mode === "login" ? copy.loginTab : copy.registerTab}
