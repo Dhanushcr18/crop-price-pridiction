@@ -5,6 +5,7 @@ and official agricultural statistics loading from NHB / DES.
 """
 
 import os
+import logging
 import sqlite3
 import hashlib
 from datetime import datetime
@@ -13,6 +14,8 @@ import pandas as pd
 import yaml
 
 from src.data.units import acres_to_hectares, hectares_to_acres
+
+logger = logging.getLogger(__name__)
 
 
 class AreaRepository:
@@ -77,18 +80,54 @@ class AreaRepository:
         if self.database_url.startswith("postgres://"):
             self.database_url = "postgresql://" + self.database_url[len("postgres://"):]
         self.use_postgres = bool(self.database_url)
+        self._pg_initialized = False
 
         # Ensure DB directory exists and schema is initialized
         if not self.use_postgres:
             os.makedirs(os.path.dirname(self.db_path) or ".", exist_ok=True)
-        self._init_db()
+            self._init_db()
+        else:
+            try:
+                self._init_db()
+            except Exception as e:
+                logger.error(
+                    "PostgreSQL init failed during startup (will retry lazily on DB queries): %s",
+                    e,
+                )
 
     def _connect(self):
         """Return a database connection (PostgreSQL if DATABASE_URL set, else SQLite)."""
         if self.use_postgres:
             import psycopg2
-            return psycopg2.connect(self.database_url)
+            conn = psycopg2.connect(self.database_url, connect_timeout=5)
+            if not self._pg_initialized:
+                self._ensure_pg_schema(conn)
+            return conn
         return sqlite3.connect(self.db_path)
+
+    def _ensure_pg_schema(self, conn):
+        """Create farmer_area_reports table in PostgreSQL if it does not exist yet."""
+        cursor = conn.cursor()
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS farmer_area_reports (
+                id SERIAL PRIMARY KEY,
+                crop TEXT NOT NULL DEFAULT 'Onion',
+                district TEXT NOT NULL,
+                taluk TEXT NOT NULL DEFAULT '',
+                village TEXT NOT NULL DEFAULT '',
+                season TEXT NOT NULL,
+                year TEXT NOT NULL,
+                acres DOUBLE PRECISION NOT NULL,
+                device_id_hash TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                is_anomaly INTEGER DEFAULT 0,
+                anomaly_reason TEXT,
+                UNIQUE(device_id_hash, crop, district, taluk, village, season, year)
+            )
+        """)
+        conn.commit()
+        self._pg_initialized = True
 
     def _exec(self, cursor, query: str, params: Tuple = ()):
         """Execute a parameterized query cleanly on either PostgreSQL or SQLite."""
@@ -98,28 +137,10 @@ class AreaRepository:
     def _init_db(self):
         """Initialize farmer_area_reports table in PostgreSQL or SQLite."""
         if self.use_postgres:
-            conn = self._connect()
+            import psycopg2
+            conn = psycopg2.connect(self.database_url, connect_timeout=5)
             try:
-                cursor = conn.cursor()
-                cursor.execute("""
-                    CREATE TABLE IF NOT EXISTS farmer_area_reports (
-                        id SERIAL PRIMARY KEY,
-                        crop TEXT NOT NULL DEFAULT 'Onion',
-                        district TEXT NOT NULL,
-                        taluk TEXT NOT NULL DEFAULT '',
-                        village TEXT NOT NULL DEFAULT '',
-                        season TEXT NOT NULL,
-                        year TEXT NOT NULL,
-                        acres DOUBLE PRECISION NOT NULL,
-                        device_id_hash TEXT NOT NULL,
-                        created_at TEXT NOT NULL,
-                        updated_at TEXT NOT NULL,
-                        is_anomaly INTEGER DEFAULT 0,
-                        anomaly_reason TEXT,
-                        UNIQUE(device_id_hash, crop, district, taluk, village, season, year)
-                    )
-                """)
-                conn.commit()
+                self._ensure_pg_schema(conn)
             finally:
                 conn.close()
             return
