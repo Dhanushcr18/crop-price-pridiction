@@ -24,7 +24,6 @@ import { MandiPicker } from "../components/MandiPicker";
 import { ReportedPriceCard } from "../components/ReportedPriceCard";
 import { KarnatakaMap } from "../components/KarnatakaMap";
 import {
-  OnionIcon,
   PotatoIcon,
   TomatoIcon,
   MandiIcon,
@@ -808,41 +807,70 @@ export default function HomePage() {
               type="button"
               data-testid="switch-to-advisor-btn"
               onClick={() => setActiveMode("advisor")}
-              className={`flex-1 min-h-[44px] px-2.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition-all touch-press whitespace-nowrap ${
+              className={`flex-1 min-h-[44px] px-2.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 transition-all touch-press whitespace-nowrap ${
                 activeMode === "advisor"
                   ? "bg-white dark:bg-surface-dark text-ink dark:text-ink-dark shadow-sm border border-divider/60"
                   : "text-ink-muted hover:text-ink"
               }`}
             >
-              <span>🧅</span>
-              <OnionIcon size={18} />
+              <img
+                src="/logo-mark.png"
+                alt=""
+                aria-hidden="true"
+                width={20}
+                height={20}
+                className="w-5 h-5 object-contain shrink-0"
+              />
               <span>{t.tabAdvice}</span>
             </button>
             <button
               type="button"
               data-testid="switch-to-crop-area-btn"
               onClick={() => setActiveMode("crop_area")}
-              className={`flex-1 min-h-[44px] px-2.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition-all touch-press whitespace-nowrap ${
+              className={`flex-1 min-h-[44px] px-2.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 transition-all touch-press whitespace-nowrap ${
                 activeMode === "crop_area"
                   ? "bg-white dark:bg-surface-dark text-primary dark:text-primary-dark shadow-sm border border-primary/40"
                   : "text-ink-muted hover:text-ink"
               }`}
             >
-              <span>🌾</span>
-              <CropIcon size={18} />
+              <CropIcon size={18} className="text-[#15803D] shrink-0" />
               <span>{t.tabCropArea}</span>
             </button>
             <button
               type="button"
               data-testid="switch-to-crop-area-overview-btn"
               onClick={() => setActiveMode("crop_area_overview")}
-              className={`flex-1 min-h-[44px] px-2.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition-all touch-press whitespace-nowrap ${
+              className={`flex-1 min-h-[44px] px-2.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 transition-all touch-press whitespace-nowrap ${
                 activeMode === "crop_area_overview"
                   ? "bg-white dark:bg-surface-dark text-primary dark:text-primary-dark shadow-sm border border-primary/40"
                   : "text-ink-muted hover:text-ink"
               }`}
             >
-              <span>📊</span>
+              <svg
+                width={18}
+                height={18}
+                viewBox="0 0 24 24"
+                fill="none"
+                aria-hidden="true"
+                className="shrink-0"
+              >
+                <rect x="3" y="13" width="4" height="8" rx="1" fill="#0B4F24" />
+                <rect x="10" y="9" width="4" height="12" rx="1" fill="#15803D" />
+                <rect x="17" y="5" width="4" height="16" rx="1" fill="#0B4F24" />
+                <path
+                  d="M3 10.5C8 9.2 13 6.8 18.5 2.5"
+                  stroke="#E69B00"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M15.2 2.4H19V6.2"
+                  stroke="#E69B00"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
               <span className="truncate">{t.tabCropAreaOverview}</span>
             </button>
           </div>

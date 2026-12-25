@@ -83,29 +83,32 @@ export const OnionIcon: React.FC<IconProps> = ({ size = 24, className = "", ...p
     className={className}
     {...props}
   >
-    {/* Onion Stem / Shoot */}
+    {/* Green Leaves matching brand logo */}
     <path
-      d="M16 2v6M16 8c-1.5-2.5-4-3.5-5-4M16 8c1.5-2.5 4-3.5 5-4"
-      stroke="#2E7D32"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      d="M16 9c-1.8-3.2-4.6-4.8-6.5-5 1.2 2.4 2.8 4.4 6.5 5z"
+      fill="#15803D"
     />
-    {/* Bulb Body */}
     <path
-      d="M16 8c-7 2-10 8-10 14 0 5 4.5 8 10 8s10-3 10-8c0-6-3-12-10-14z"
-      fill="#C2410C"
-      fillOpacity="0.18"
-      stroke="#9A3412"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      d="M16 9c1.2-4 3.4-6.2 5.5-7-0.2 3.2-1.8 5.5-5.5 7z"
+      fill="#0B4F24"
     />
-    {/* Skin Striations */}
+    {/* Crimson Bulb matching brand logo */}
     <path
-      d="M13 12c-2.5 2-4 5.5-4 10 0 2.5 1 4.5 3 6M19 12c2.5 2 4 5.5 4 10 0 2.5-1 4.5-3 6M16 9v21"
-      stroke="#9A3412"
-      strokeWidth="1.5"
+      d="M16 8c-6.8 2.4-9.8 8-9.8 13.5 0 4.8 4.3 7.5 9.8 7.5s9.8-2.7 9.8-7.5C25.8 16 22.8 10.4 16 8z"
+      fill="#C40C35"
+    />
+    {/* Clean white onion ribs */}
+    <path
+      d="M16 9.5v18.2M13.2 11.4c-2.6 2.5-3.9 6-3.9 9.8 0 2.1.7 3.8 2 5M18.8 11.4c2.6 2.5 3.9 6 3.9 9.8 0 2.1-.7 3.8-2 5"
+      stroke="#FFFFFF"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+    />
+    {/* Root lines */}
+    <path
+      d="M14 28.8l-1 1.6M16 29v1.8M18 28.8l1 1.6"
+      stroke="#6B3E26"
+      strokeWidth="1.3"
       strokeLinecap="round"
     />
   </svg>
