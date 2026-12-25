@@ -89,10 +89,11 @@ export const Header: React.FC<HeaderProps> = ({
         <Link href="/" className="flex items-center gap-2.5 min-w-0 focus:outline-none">
           <div className="w-10 h-10 rounded-xl bg-white border border-divider/70 dark:border-divider-dark flex items-center justify-center shadow-sm p-1 shrink-0 overflow-hidden">
             <img
-              src="/logo-mark.png"
+              src="/logo-mark.webp"
               alt={t.appName}
               width={36}
               height={36}
+              decoding="async"
               className="w-full h-full object-contain"
             />
           </div>

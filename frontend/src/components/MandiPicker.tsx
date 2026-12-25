@@ -3,6 +3,8 @@
 import React, { useState, useMemo } from "react";
 import { DistrictInfo, MandiDetailItem, Language } from "../types/api";
 import { MandiIcon } from "./ui/Icons";
+import { EmptyState } from "./ui/EmptyState";
+import { useDebounce } from "../hooks/useDebounce";
 import { translations } from "../i18n/translations";
 
 interface MandiPickerProps {
@@ -36,6 +38,7 @@ export const MandiPicker: React.FC<MandiPickerProps> = ({
 }) => {
   const t = translations[language];
   const [searchTerm, setSearchTerm] = useState("");
+  const debouncedSearchTerm = useDebounce(searchTerm, 200);
   const [selectedDistrict, setSelectedDistrict] = useState<string>("all");
   const [isLocating, setIsLocating] = useState<boolean>(false);
   const [geoNotice, setGeoNotice] = useState<string | null>(null);
@@ -92,15 +95,15 @@ export const MandiPicker: React.FC<MandiPickerProps> = ({
       const mandiName = m.name || m.name_en || m.mandi_id || "";
       const mandiKn = m.kannada_name || m.name_kn || "";
 
-      if (!searchTerm.trim()) return true;
-      const q = searchTerm.toLowerCase();
+      if (!debouncedSearchTerm.trim()) return true;
+      const q = debouncedSearchTerm.toLowerCase();
       return (
         mandiName.toLowerCase().includes(q) ||
         mandiKn.toLowerCase().includes(q) ||
         mandiDistrict.toLowerCase().includes(q)
       );
     });
-  }, [mandis, selectedDistrict, searchTerm]);
+  }, [mandis, selectedDistrict, debouncedSearchTerm]);
 
   const reportingDistricts = useMemo(() => {
     const activeDistricts = new Set(
@@ -250,9 +253,20 @@ export const MandiPicker: React.FC<MandiPickerProps> = ({
 
       {/* Mandi Cards List */}
       {filteredMandis.length === 0 ? (
-        <div className="text-center py-8 text-ink-muted text-sm font-medium">
-          {t.noMarketData}
-        </div>
+        <EmptyState
+          icon="storefront"
+          title={t.noMarketData}
+          description={
+            debouncedSearchTerm
+              ? `No mandis matched "${debouncedSearchTerm}". Try another market or district.`
+              : "No reporting mandis found for the selected district."
+          }
+          actionLabel={debouncedSearchTerm || selectedDistrict !== "all" ? "Clear Filters" : undefined}
+          onAction={() => {
+            setSearchTerm("");
+            setSelectedDistrict("all");
+          }}
+        />
       ) : (
         <div className="space-y-2 max-h-[320px] overflow-y-auto pr-1">
           {filteredMandis.map((m) => {

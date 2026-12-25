@@ -1,19 +1,20 @@
 """Farmer Sell Advisor - FastAPI Backend Application."""
 
+import asyncio
 import os
 import sys
 import time
+import uuid
 import logging
-from collections import defaultdict
 from contextlib import asynccontextmanager
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 # Add project root to path
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from fastapi import FastAPI, HTTPException, Header, Request, Response, Query, status
+from fastapi import FastAPI, HTTPException, Header, Request, Response, Query, Cookie, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.exceptions import RequestValidationError
 
 from backend.schemas import (
@@ -50,21 +51,38 @@ from backend.auth import (
     get_farmer_by_token,
     logout_farmer,
 )
-
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] [%(name)s]: %(message)s"
+from backend.infra import (
+    RateLimiter,
+    CircuitBreakerOpenError,
+    add_compression_middleware,
+    cache,
+    configure_logging,
+    data_gov_breaker,
+    idempotency_store,
+    india_post_breaker,
+    init_opentelemetry,
+    latency_tracker,
+    request_id_ctx,
 )
+from backend.jobs import enqueue_job, get_job
+
+# Configure structured or text logging (LOG_FORMAT=json for production)
+configure_logging()
 logger = logging.getLogger("farmer_advisor.api")
 
-# Rate limiting settings (in-memory sliding window with memory cap)
+# Rate limiting settings (Redis-backed when REDIS_URL is set, bounded memory fallback)
 RATE_LIMIT_REQUESTS = 120
 AUTH_RATE_LIMIT_REQUESTS = 15
 SYNC_RATE_LIMIT_REQUESTS = 3
 RATE_LIMIT_WINDOW_SECONDS = 60
-MAX_TRACKED_CLIENTS = 5000
-client_request_history: Dict[str, List[float]] = defaultdict(list)
+API_TIMEOUT_SECONDS = float(os.environ.get("API_TIMEOUT_SECONDS", "30"))
+SESSION_COOKIE_NAME = "fsa_session"
+COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "").lower() in ("1", "true", "yes") or (
+    os.environ.get("ENVIRONMENT", "").lower() == "production"
+)
+ENFORCE_RBAC = os.environ.get("ENFORCE_RBAC", "false").lower() in ("1", "true", "yes")
+
+_rate_limiter = RateLimiter(window_seconds=RATE_LIMIT_WINDOW_SECONDS, max_tracked_clients=5000)
 
 
 def _get_client_ip(request: Request) -> str:
@@ -76,19 +94,64 @@ def _get_client_ip(request: Request) -> str:
 
 def check_rate_limit(bucket_key: str, limit: int = RATE_LIMIT_REQUESTS) -> bool:
     """Returns True if within rate limit, False if rate exceeded."""
-    now = time.time()
-    cutoff = now - RATE_LIMIT_WINDOW_SECONDS
-    if len(client_request_history) > MAX_TRACKED_CLIENTS:
-        stale_keys = [k for k, ts_list in client_request_history.items() if not ts_list or ts_list[-1] <= cutoff]
-        for k in stale_keys:
-            client_request_history.pop(k, None)
-    history = [t for t in client_request_history[bucket_key] if t > cutoff]
-    if len(history) >= limit:
-        client_request_history[bucket_key] = history
-        return False
-    history.append(now)
-    client_request_history[bucket_key] = history
-    return True
+    return _rate_limiter.allow(bucket_key, limit)
+
+
+def _paginate_list(
+    items: List[Any],
+    response: Response,
+    limit: Optional[int] = None,
+    offset: int = 0,
+) -> List[Any]:
+    """Slice a list if pagination params are provided and attach standard pagination headers."""
+    total = len(items)
+    safe_offset = max(0, offset)
+    if limit is None:
+        response.headers["X-Total-Count"] = str(total)
+        response.headers["X-Offset"] = str(safe_offset)
+        response.headers["X-Has-More"] = "false"
+        return items[safe_offset:] if safe_offset else items
+    safe_limit = max(1, min(limit, 500))
+    sliced = items[safe_offset : safe_offset + safe_limit]
+    response.headers["X-Total-Count"] = str(total)
+    response.headers["X-Limit"] = str(safe_limit)
+    response.headers["X-Offset"] = str(safe_offset)
+    response.headers["X-Has-More"] = "true" if (safe_offset + safe_limit) < total else "false"
+    return sliced
+
+
+def _set_session_cookie(response: Response, token: str) -> None:
+    response.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=token,
+        httponly=True,
+        samesite="lax",
+        secure=COOKIE_SECURE,
+        max_age=30 * 24 * 3600,
+        path="/",
+    )
+
+
+def _require_role(
+    allowed_roles: List[str],
+    authorization: Optional[str],
+    session_cookie: Optional[str],
+) -> Optional[Dict[str, Any]]:
+    token = _extract_bearer_token(authorization, session_cookie)
+    farmer = get_farmer_by_token(token) if token else None
+    if not ENFORCE_RBAC:
+        return farmer
+    if not farmer:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required for this resource.",
+        )
+    if farmer.get("role", "farmer") not in allowed_roles:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Insufficient role permissions for this resource.",
+        )
+    return farmer
 
 
 @asynccontextmanager
@@ -138,56 +201,104 @@ app.add_middleware(
     allow_origins=ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type"],
+    allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "X-Request-ID"],
+    expose_headers=["X-Total-Count", "X-Limit", "X-Offset", "X-Has-More", "X-Request-ID"],
 )
+
+# Enable Brotli response compression when installed (falls back to GZip automatically)
+COMPRESSION_MODE = add_compression_middleware(app)
+
+# Enable OpenTelemetry tracing when OTEL_EXPORTER_OTLP_ENDPOINT is configured
+OTEL_ENABLED = init_opentelemetry(app)
 
 
 @app.middleware("http")
 async def rate_limit_and_logging_middleware(request: Request, call_next):
-    """Rate limits incoming requests, attaches security headers, and logs execution time."""
+    """Rate limits incoming requests, enforces timeout, records p95 latency, attaches security headers, and logs structured metadata."""
     client_ip = _get_client_ip(request)
     path = request.url.path
+    req_id = request.headers.get("x-request-id") or uuid.uuid4().hex
+    token_ctx = request_id_ctx.set(req_id)
 
     # Apply endpoint-specific rate limits
-    if path not in ["/api/health", "/docs", "/openapi.json"]:
+    if path not in ["/api/health", "/api/metrics", "/docs", "/openapi.json"]:
         if path in ["/api/auth/login", "/api/auth/register"]:
             if not check_rate_limit(f"auth:{client_ip}", AUTH_RATE_LIMIT_REQUESTS):
-                logger.warning(f"Auth rate limit exceeded for client: {client_ip}")
-                return JSONResponse(
-                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                    content={"detail": "Too many authentication attempts. Please try again shortly."}
+                logger.warning(
+                    "Auth rate limit exceeded",
+                    extra={"client_ip": client_ip, "path": path, "method": request.method},
                 )
-        elif path == "/api/prices/sync":
-            if not check_rate_limit(f"sync:{client_ip}", SYNC_RATE_LIMIT_REQUESTS):
-                logger.warning(f"Sync rate limit exceeded for client: {client_ip}")
+                request_id_ctx.reset(token_ctx)
                 return JSONResponse(
                     status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                    content={"detail": "Sync rate limit exceeded. Please wait a minute before retrying."}
+                    headers={"X-Request-ID": req_id},
+                    content={"detail": "Too many authentication attempts. Please try again shortly."},
+                )
+        elif path in ["/api/prices/sync", "/api/jobs/sync-prices"]:
+            if not check_rate_limit(f"sync:{client_ip}", SYNC_RATE_LIMIT_REQUESTS):
+                logger.warning(
+                    "Sync rate limit exceeded",
+                    extra={"client_ip": client_ip, "path": path, "method": request.method},
+                )
+                request_id_ctx.reset(token_ctx)
+                return JSONResponse(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    headers={"X-Request-ID": req_id},
+                    content={"detail": "Sync rate limit exceeded. Please wait a minute before retrying."},
                 )
         elif not check_rate_limit(f"api:{client_ip}", RATE_LIMIT_REQUESTS):
-            logger.warning(f"Rate limit exceeded for client: {client_ip}")
+            logger.warning(
+                "Rate limit exceeded",
+                extra={"client_ip": client_ip, "path": path, "method": request.method},
+            )
+            request_id_ctx.reset(token_ctx)
             return JSONResponse(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                content={"detail": "Too many requests. Please slow down and try again shortly."}
+                headers={"X-Request-ID": req_id},
+                content={"detail": "Too many requests. Please slow down and try again shortly."},
             )
 
     start_time = time.time()
     try:
-        response = await call_next(request)
+        response = await asyncio.wait_for(call_next(request), timeout=API_TIMEOUT_SECONDS)
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         response.headers["Permissions-Policy"] = "camera=(), microphone=(self), geolocation=(self)"
+        response.headers["X-Request-ID"] = req_id
         duration_ms = (time.time() - start_time) * 1000
-        logger.info(f"{request.method} {path} -> {response.status_code} ({duration_ms:.1f}ms)")
+        latency_tracker.record(f"{request.method} {path}", duration_ms, response.status_code)
+        logger.info(
+            f"{request.method} {path} -> {response.status_code} ({duration_ms:.1f}ms)",
+            extra={
+                "method": request.method,
+                "path": path,
+                "status_code": response.status_code,
+                "duration_ms": round(duration_ms, 2),
+                "client_ip": client_ip,
+            },
+        )
         return response
+    except asyncio.TimeoutError:
+        duration_ms = (time.time() - start_time) * 1000
+        latency_tracker.record(f"{request.method} {path}", duration_ms, 504)
+        logger.error(f"Request timed out on {request.method} {path} after {duration_ms:.1f}ms")
+        return JSONResponse(
+            status_code=status.HTTP_504_GATEWAY_TIMEOUT,
+            headers={"X-Request-ID": req_id},
+            content={"detail": "The request timed out. Please try again."},
+        )
     except Exception as exc:
         duration_ms = (time.time() - start_time) * 1000
+        latency_tracker.record(f"{request.method} {path}", duration_ms, 500)
         logger.error(f"Unhandled server error on {request.method} {request.url.path} ({duration_ms:.1f}ms): {exc}")
         return JSONResponse(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            content={"detail": "An internal server error occurred. Please verify inputs and try again."}
+            headers={"X-Request-ID": req_id},
+            content={"detail": "An internal server error occurred. Please verify inputs and try again."},
         )
+    finally:
+        request_id_ctx.reset(token_ctx)
 
 
 @app.exception_handler(RequestValidationError)
@@ -219,40 +330,109 @@ def get_health():
     return service.get_health_status()
 
 
+@app.get("/api/metrics", tags=["System"])
+def get_metrics(format: str = Query("json", description="'json' or 'prometheus'")):
+    """Rolling API latency percentiles (p50/p95/p99), error rate, cache backend, and circuit breaker state."""
+    if format.lower() == "prometheus":
+        return PlainTextResponse(
+            content=latency_tracker.to_prometheus(),
+            media_type="text/plain; version=0.0.4",
+        )
+    snap = latency_tracker.snapshot()
+    snap["compression"] = COMPRESSION_MODE
+    snap["opentelemetry_enabled"] = OTEL_ENABLED
+    return snap
+
+
 @app.post("/api/prices/sync", tags=["Market Data"])
 def post_sync_live_prices():
     """Fetches latest daily Karnataka mandi prices from data.gov.in and refreshes in-memory data."""
     service = AdvisorService.get_instance()
-    return service.sync_live_data_gov(fetch_remote=True)
+    try:
+        result = data_gov_breaker.call(service.sync_live_data_gov, fetch_remote=True)
+        cache.delete_prefix("crops:")
+        cache.delete_prefix("mandis:")
+        cache.delete_prefix("coverage:")
+        return result
+    except CircuitBreakerOpenError:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Live price sync temporarily paused due to upstream instability. Please retry shortly.",
+        )
+
+
+@app.post("/api/jobs/sync-prices", status_code=status.HTTP_202_ACCEPTED, tags=["Jobs"])
+def enqueue_sync_live_prices():
+    """Enqueues heavy data.gov.in price sync as a background job and returns a pollable job_id."""
+    service = AdvisorService.get_instance()
+
+    def _task():
+        res = data_gov_breaker.call(service.sync_live_data_gov, fetch_remote=True)
+        cache.delete_prefix("crops:")
+        cache.delete_prefix("mandis:")
+        cache.delete_prefix("coverage:")
+        return res
+
+    return enqueue_job("sync_live_prices", _task)
+
+
+@app.get("/api/jobs/{job_id}", tags=["Jobs"])
+def get_job_status(job_id: str):
+    """Returns the status and result of a background job."""
+    job = get_job(job_id)
+    if not job:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Job not found.")
+    return job
 
 
 @app.get("/api/crops", response_model=List[CropInfo], tags=["Master Data"])
 def get_crops(
+    response: Response,
     mandi: Optional[str] = Query(None, description="Optional mandi filter to return only crops with real price data nearby"),
-    radius_km: float = Query(150.0, description="Radius in km for nearby mandi crop availability")
+    radius_km: float = Query(150.0, description="Radius in km for nearby mandi crop availability"),
+    limit: Optional[int] = Query(None, ge=1, le=500, description="Optional page size"),
+    offset: int = Query(0, ge=0, description="Optional pagination offset"),
 ):
-    """Returns crops with verified real price reports, optionally limited to a mandi."""
-    service = AdvisorService.get_instance()
-    return service.get_crops(mandi=mandi, radius_km=radius_km)
+    """Returns crops with verified real price reports, optionally limited to a mandi (cached + paginated)."""
+    cache_key = f"crops:{mandi or 'all'}:{radius_km}"
+    cached = cache.get_json(cache_key)
+    if cached is None:
+        service = AdvisorService.get_instance()
+        cached = service.get_crops(mandi=mandi, radius_km=radius_km)
+        cache.set_json(cache_key, cached, ttl_seconds=300)
+    return _paginate_list(cached, response, limit=limit, offset=offset)
 
 
 @app.get("/api/districts", response_model=List[DistrictInfo], tags=["Master Data"])
 def get_districts():
-    """Returns all 31 Karnataka districts with market counts and active status."""
-    service = AdvisorService.get_instance()
-    return service.get_districts()
+    """Returns all 31 Karnataka districts with market counts and active status (cached)."""
+    cache_key = "districts:all"
+    cached = cache.get_json(cache_key)
+    if cached is None:
+        service = AdvisorService.get_instance()
+        cached = service.get_districts()
+        cache.set_json(cache_key, cached, ttl_seconds=600)
+    return cached
 
 
 @app.get("/api/mandis", response_model=List[MandiItem], tags=["Market Data"])
 def get_mandis(
+    response: Response,
     district: Optional[str] = Query(None, description="Optional district code or name filter"),
     crop: Optional[str] = Query(None, description="Optional crop filter"),
     lat: Optional[float] = Query(None, description="Optional farmer latitude"),
-    lon: Optional[float] = Query(None, description="Optional farmer longitude")
+    lon: Optional[float] = Query(None, description="Optional farmer longitude"),
+    limit: Optional[int] = Query(None, ge=1, le=500, description="Optional page size"),
+    offset: int = Query(0, ge=0, description="Optional pagination offset"),
 ):
-    """Lists Karnataka mandis; an optional crop limits results to markets with verified reports for it."""
-    service = AdvisorService.get_instance()
-    return service.get_mandis(district=district, crop=crop, lat=lat, lon=lon)
+    """Lists Karnataka mandis; an optional crop limits results to markets with verified reports for it (cached + paginated)."""
+    cache_key = f"mandis:{district or ''}:{crop or ''}:{lat or ''}:{lon or ''}"
+    cached = cache.get_json(cache_key)
+    if cached is None:
+        service = AdvisorService.get_instance()
+        cached = service.get_mandis(district=district, crop=crop, lat=lat, lon=lon)
+        cache.set_json(cache_key, cached, ttl_seconds=300)
+    return _paginate_list(cached, response, limit=limit, offset=offset)
 
 
 @app.get("/api/today-price", response_model=TodayPriceResponse, tags=["Market Data"])
@@ -267,22 +447,33 @@ def get_today_price(
 
 @app.get("/api/prices/compare", tags=["Market Data"])
 def get_prices_compare(
+    response: Response,
     crop: str = Query(..., description="Crop name"),
     district: Optional[str] = Query(None, description="Filter by district"),
     radius_km: Optional[float] = Query(None, description="Radius filter in km"),
     lat: Optional[float] = Query(None, description="Farmer latitude"),
-    lon: Optional[float] = Query(None, description="Farmer longitude")
+    lon: Optional[float] = Query(None, description="Farmer longitude"),
+    limit: Optional[int] = Query(None, ge=1, le=500, description="Optional page size"),
+    offset: int = Query(0, ge=0, description="Optional pagination offset"),
 ):
-    """Compare reported prices for a single crop across all reporting mandis in district or radius."""
+    """Compare reported prices for a single crop across all reporting mandis in district or radius (paginated)."""
     service = AdvisorService.get_instance()
-    return service.compare_prices(crop=crop, district=district, radius_km=radius_km, lat=lat, lon=lon)
+    results = service.compare_prices(crop=crop, district=district, radius_km=radius_km, lat=lat, lon=lon)
+    if isinstance(results, list):
+        return _paginate_list(results, response, limit=limit, offset=offset)
+    return results
 
 
 @app.get("/api/coverage", response_model=CoverageSummaryResponse, tags=["Master Data"])
 def get_coverage():
-    """Returns aggregate coverage counts across crops, districts, and tiers with freshness status."""
-    service = AdvisorService.get_instance()
-    return service.get_coverage_summary()
+    """Returns aggregate coverage counts across crops, districts, and tiers with freshness status (cached)."""
+    cache_key = "coverage:summary"
+    cached = cache.get_json(cache_key)
+    if cached is None:
+        service = AdvisorService.get_instance()
+        cached = service.get_coverage_summary()
+        cache.set_json(cache_key, cached, ttl_seconds=300)
+    return cached
 
 
 @app.get("/api/forecast", tags=["Forecasting"])
@@ -349,11 +540,22 @@ def get_model_report():
 # ---------------------------------------------------------------------------
 
 @app.post("/api/area-report", response_model=AreaReportResponse, tags=["Crop Area"])
-def post_area_report(body: AreaReportRequest):
-    """Submit farmer-reported acreage. Validates single-holding limits, checks anomalies, and hashes device ID."""
+def post_area_report(
+    body: AreaReportRequest,
+    response: Response,
+    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
+):
+    """Submit farmer-reported acreage with Idempotency-Key support to prevent duplicate writes."""
+    clean_idem = (idempotency_key or "").strip()[:128]
+    if clean_idem:
+        cached = idempotency_store.get(f"area-report:{clean_idem}")
+        if cached:
+            response.headers["X-Idempotency-Replay"] = "true"
+            return JSONResponse(status_code=cached["status_code"], content=cached["body"])
+
     service = AdvisorService.get_instance()
     try:
-        return service.record_area_report(
+        result = service.record_area_report(
             district=body.district,
             season=body.season,
             year=body.year,
@@ -363,6 +565,10 @@ def post_area_report(body: AreaReportRequest):
             taluk=body.taluk,
             village=body.village,
         )
+        if clean_idem:
+            payload = result.model_dump() if hasattr(result, "model_dump") else result
+            idempotency_store.save(f"area-report:{clean_idem}", status.HTTP_200_OK, payload)
+        return result
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))
 
@@ -405,8 +611,11 @@ def get_officer_review(
     limit: int = Query(20, ge=1, le=200, description="Max submissions to return"),
     crop: Optional[str] = Query(None, description="Optional crop filter"),
     taluk: Optional[str] = Query(None, description="Optional taluk filter"),
+    authorization: Optional[str] = Header(None),
+    fsa_session: Optional[str] = Cookie(None),
 ):
-    """Returns anonymized device submissions and quality validation flags for FPO officer review."""
+    """Returns anonymized device submissions and quality validation flags for FPO officer review (RBAC-aware)."""
+    _require_role(["officer", "admin"], authorization, fsa_session)
     service = AdvisorService.get_instance()
     return service.get_officer_review_data(district=district, limit=limit, crop=crop, taluk=taluk)
 
@@ -508,28 +717,38 @@ def get_pincode_villages(
     if clean_pin in _pincode_villages_cache:
         return _pincode_villages_cache[clean_pin]
 
+    redis_cached = cache.get_json(f"pincode:{clean_pin}")
+    if redis_cached:
+        _pincode_villages_cache[clean_pin] = redis_cached
+        return redis_cached
+
     headers = {"User-Agent": "FarmerSellAdvisor/1.0"}
 
-    # 1. Fetch India Post hubs (S.O / B.O)
+    # 1. Fetch India Post hubs (S.O / B.O) protected by circuit breaker
     post_office_hubs: List[Dict[str, str]] = []
     hub_names_lower = set()
     try:
-        ip_url = f"https://api.postalpincode.in/pincode/{clean_pin}"
-        req = urllib.request.Request(ip_url, headers=headers)
-        with urllib.request.urlopen(req, timeout=8) as resp:
-            ip_data = json.loads(resp.read().decode("utf-8"))
-            entry = ip_data[0] if isinstance(ip_data, list) and ip_data else {}
-            for po in entry.get("PostOffice") or []:
-                name = str(po.get("Name") or "").strip()
-                if name and name.lower() not in hub_names_lower:
-                    hub_names_lower.add(name.lower())
-                    post_office_hubs.append({
-                        "name": name,
-                        "branch_type": str(po.get("BranchType") or ""),
-                        "district": str(po.get("District") or ""),
-                        "pincode": clean_pin,
-                    })
+        def _fetch_india_post():
+            ip_url = f"https://api.postalpincode.in/pincode/{clean_pin}"
+            req = urllib.request.Request(ip_url, headers=headers)
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+
+        ip_data = india_post_breaker.call(_fetch_india_post)
+        entry = ip_data[0] if isinstance(ip_data, list) and ip_data else {}
+        for po in entry.get("PostOffice") or []:
+            name = str(po.get("Name") or "").strip()
+            if name and name.lower() not in hub_names_lower:
+                hub_names_lower.add(name.lower())
+                post_office_hubs.append({
+                    "name": name,
+                    "branch_type": str(po.get("BranchType") or ""),
+                    "district": str(po.get("District") or ""),
+                    "pincode": clean_pin,
+                })
         post_office_hubs.sort(key=lambda x: x["name"].lower())
+    except CircuitBreakerOpenError:
+        logger.warning(f"India Post circuit breaker OPEN; serving LGD directory only for {clean_pin}")
     except Exception as e:
         logger.warning(f"India Post lookup failed for {clean_pin}: {e}")
 
@@ -548,6 +767,7 @@ def get_pincode_villages(
     }
     if post_office_hubs or surrounding_villages:
         _pincode_villages_cache[clean_pin] = result
+        cache.set_json(f"pincode:{clean_pin}", result, ttl_seconds=86400)
     return result
 
 
@@ -556,43 +776,55 @@ def get_pincode_villages(
 # Farmer Authentication Endpoints
 # ---------------------------------------------------------------------------
 
-def _extract_bearer_token(authorization: Optional[str]) -> str:
-    if not authorization:
-        return ""
-    parts = authorization.split(" ", 1)
-    if len(parts) == 2 and parts[0].lower() == "bearer":
-        return parts[1].strip()
-    return authorization.strip()
+def _extract_bearer_token(
+    authorization: Optional[str],
+    session_cookie: Optional[str] = None,
+) -> str:
+    if authorization:
+        parts = authorization.split(" ", 1)
+        if len(parts) == 2 and parts[0].lower() == "bearer":
+            return parts[1].strip()
+        return authorization.strip()
+    if session_cookie:
+        return session_cookie.strip()
+    return ""
 
 
 @app.post("/api/auth/register", response_model=AuthResponse, tags=["Auth"])
-def post_auth_register(body: FarmerRegisterRequest):
-    """Create a new farmer account with mobile number and PIN."""
+def post_auth_register(body: FarmerRegisterRequest, response: Response):
+    """Create a new farmer account with mobile number and PIN (sets secure HttpOnly cookie)."""
     try:
-        return register_farmer(
+        result = register_farmer(
             name=body.name,
             phone=body.phone,
             pin=body.pin,
             default_mandi=body.default_mandi,
             default_crop=body.default_crop,
         )
+        _set_session_cookie(response, result["token"])
+        return result
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
 
 @app.post("/api/auth/login", response_model=AuthResponse, tags=["Auth"])
-def post_auth_login(body: FarmerLoginRequest):
-    """Log in an existing farmer account with mobile number and PIN."""
+def post_auth_login(body: FarmerLoginRequest, response: Response):
+    """Log in an existing farmer account with mobile number and PIN (sets secure HttpOnly cookie)."""
     try:
-        return login_farmer(phone=body.phone, pin=body.pin)
+        result = login_farmer(phone=body.phone, pin=body.pin)
+        _set_session_cookie(response, result["token"])
+        return result
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(e))
 
 
 @app.get("/api/auth/me", response_model=FarmerProfile, tags=["Auth"])
-def get_auth_me(authorization: Optional[str] = Header(None)):
+def get_auth_me(
+    authorization: Optional[str] = Header(None),
+    fsa_session: Optional[str] = Cookie(None),
+):
     """Return the currently authenticated farmer profile."""
-    token = _extract_bearer_token(authorization)
+    token = _extract_bearer_token(authorization, fsa_session)
     farmer = get_farmer_by_token(token)
     if not farmer:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated.")
@@ -600,10 +832,15 @@ def get_auth_me(authorization: Optional[str] = Header(None)):
 
 
 @app.post("/api/auth/logout", tags=["Auth"])
-def post_auth_logout(authorization: Optional[str] = Header(None)):
-    """Invalidate the current farmer session token."""
-    token = _extract_bearer_token(authorization)
+def post_auth_logout(
+    response: Response,
+    authorization: Optional[str] = Header(None),
+    fsa_session: Optional[str] = Cookie(None),
+):
+    """Invalidate the current farmer session token and clear session cookie."""
+    token = _extract_bearer_token(authorization, fsa_session)
     logout_farmer(token)
+    response.delete_cookie(key=SESSION_COOKIE_NAME, path="/")
     return {"status": "logged_out"}
 
 

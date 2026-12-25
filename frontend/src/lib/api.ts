@@ -23,10 +23,28 @@ import {
 } from "../types/api";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+const DEFAULT_API_TIMEOUT_MS = 15000;
+
+async function fetchWithTimeout(
+  url: string,
+  options?: RequestInit,
+  timeoutMs: number = DEFAULT_API_TIMEOUT_MS
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, {
+      ...options,
+      signal: options?.signal ?? controller.signal,
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 async function fetchWithCache<T>(url: string, cacheKey: string, options?: RequestInit): Promise<T> {
   try {
-    const res = await fetch(url, options);
+    const res = await fetchWithTimeout(url, options);
     if (!res.ok) {
       throw new Error(`API error: ${res.status} ${res.statusText}`);
     }

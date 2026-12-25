@@ -720,13 +720,14 @@ export default function HomePage() {
               <span>{t.stationDepartment}</span>
             </div>
 
-            <div className="w-64 sm:w-72 md:w-80 mx-auto rounded-3xl dark:bg-white/95 dark:p-4 dark:shadow-sm flex items-center justify-center">
+            <div className="w-64 sm:w-72 md:w-80 aspect-[320/214] mx-auto rounded-3xl dark:bg-white/95 dark:p-4 dark:shadow-sm flex items-center justify-center">
               <img
-                src="/logo.png"
+                src="/logo.webp"
                 alt="Farmer Sell Advisor"
                 width={320}
                 height={214}
-                className="w-full h-auto object-contain drop-shadow-sm"
+                decoding="async"
+                className="w-full h-full object-contain drop-shadow-sm"
               />
             </div>
 
@@ -814,11 +815,13 @@ export default function HomePage() {
               }`}
             >
               <img
-                src="/logo-mark.png"
+                src="/logo-mark.webp"
                 alt=""
                 aria-hidden="true"
                 width={20}
                 height={20}
+                loading="lazy"
+                decoding="async"
                 className="w-5 h-5 object-contain shrink-0"
               />
               <span>{t.tabAdvice}</span>

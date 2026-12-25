@@ -1,18 +1,42 @@
 version: '3.8'
 
 services:
+  redis:
+    image: redis:7-alpine
+    container_name: farmer_advisor_redis
+    command: ["redis-server", "--save", "60", "1", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
   backend:
     build:
       context: .
       dockerfile: backend/Dockerfile
-    container_name: farmer_advisor_backend
     ports:
       - "8000:8000"
     environment:
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - DATA_GOV_API_KEY=${DATA_GOV_API_KEY:-}
+      - DATABASE_URL=${DATABASE_URL:-}
+      - REDIS_URL=redis://redis:6379/0
+      - LOG_FORMAT=${LOG_FORMAT:-json}
+      - API_TIMEOUT_SECONDS=${API_TIMEOUT_SECONDS:-30}
+      - COOKIE_SECURE=${COOKIE_SECURE:-false}
+      - ENFORCE_RBAC=${ENFORCE_RBAC:-false}
+      - OTEL_EXPORTER_OTLP_ENDPOINT=${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      - OTEL_SERVICE_NAME=farmer-sell-advisor-api
+    depends_on:
+      redis:
+        condition: service_healthy
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=4)"]
       interval: 10s
       timeout: 5s
       retries: 3
@@ -25,8 +49,23 @@ services:
     ports:
       - "3000:3000"
     environment:
-      - NEXT_PUBLIC_API_URL=http://localhost:8000
+      - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-http://localhost:8000}
     depends_on:
       - backend
     restart: unless-stopped
 
+  # Optional horizontal scaling load balancer: docker compose --profile scale up --scale backend=3
+  nginx:
+    image: nginx:1.27-alpine
+    profiles: ["scale"]
+    ports:
+      - "8080:80"
+    volumes:
+      - ./deploy/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - backend
+      - frontend
+    restart: unless-stopped
+
+volumes:
+  redis_data:

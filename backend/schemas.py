@@ -452,6 +452,7 @@ class FarmerProfile(BaseModel):
     id: int
     name: str
     phone: str
+    role: str = "farmer"
     default_mandi: Optional[str] = None
     default_crop: Optional[str] = None
     created_at: str

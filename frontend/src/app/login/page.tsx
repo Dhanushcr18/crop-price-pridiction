@@ -162,10 +162,12 @@ export default function LoginPage() {
           <div className="text-center space-y-1">
             <div className="w-16 h-16 mx-auto rounded-2xl bg-white border border-divider/70 dark:border-divider-dark shadow-sm flex items-center justify-center p-1.5 mb-2">
               <img
-                src="/logo-mark.png"
+                src="/logo-mark.webp"
                 alt="Farmer Sell Advisor"
                 width={52}
                 height={52}
+                loading="lazy"
+                decoding="async"
                 className="w-full h-full object-contain"
               />
             </div>

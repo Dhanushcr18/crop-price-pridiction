@@ -3,6 +3,8 @@
 import React, { useState, useMemo } from "react";
 import { CropInfo, Language } from "../types/api";
 import { getCropIconComponent } from "./ui/Icons";
+import { EmptyState } from "./ui/EmptyState";
+import { useDebounce } from "../hooks/useDebounce";
 import { translations } from "../i18n/translations";
 
 interface CropPickerProps {
@@ -20,6 +22,7 @@ export const CropPicker: React.FC<CropPickerProps> = ({
 }) => {
   const t = translations[language];
   const [searchTerm, setSearchTerm] = useState("");
+  const debouncedSearchTerm = useDebounce(searchTerm, 200);
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [displayCount, setDisplayCount] = useState<number>(24);
 
@@ -46,15 +49,15 @@ export const CropPicker: React.FC<CropPickerProps> = ({
       const cropKn = c.kannada_name || c.name_kn || "";
       const cropHi = c.hindi_name || c.name_hi || "";
 
-      if (!searchTerm.trim()) return true;
-      const q = searchTerm.toLowerCase();
+      if (!debouncedSearchTerm.trim()) return true;
+      const q = debouncedSearchTerm.toLowerCase();
       return (
         cropName.toLowerCase().includes(q) ||
         cropKn.toLowerCase().includes(q) ||
         cropHi.toLowerCase().includes(q)
       );
     });
-  }, [crops, selectedCategory, searchTerm]);
+  }, [crops, selectedCategory, debouncedSearchTerm]);
 
   const visibleCrops = useMemo(() => {
     return filteredCrops.slice(0, displayCount);
@@ -144,9 +147,20 @@ export const CropPicker: React.FC<CropPickerProps> = ({
 
       {/* Crop Cards Grid */}
       {filteredCrops.length === 0 ? (
-        <div className="text-center py-8 text-ink-muted text-sm font-medium">
-          {t.noMarketData}
-        </div>
+        <EmptyState
+          icon="search_off"
+          title={t.noMarketData}
+          description={
+            debouncedSearchTerm
+              ? `No crops matched "${debouncedSearchTerm}". Try another name or reset filters.`
+              : "No crops available in this category yet."
+          }
+          actionLabel={debouncedSearchTerm || selectedCategory !== "all" ? "Clear Filters" : undefined}
+          onAction={() => {
+            setSearchTerm("");
+            setSelectedCategory("all");
+          }}
+        />
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-[360px] overflow-y-auto pr-1">
           {visibleCrops.map((c) => {

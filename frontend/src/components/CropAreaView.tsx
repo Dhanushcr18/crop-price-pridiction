@@ -574,6 +574,15 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
             await new Promise((r) => setTimeout(r, 2500));
             continue;
           }
+          if (isNetworkErr) {
+            throw new Error(
+              language === "kn"
+                ? "ಸರ್ವರ್ ಸಂಪರ್ಕಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಇಂಟರ್ನೆಟ್ ಸಂಪರ್ಕ ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."
+                : language === "hi"
+                ? "सर्वर से कनेक्ट नहीं हो सका। कृपया अपना इंटरनेट जांचें और पुनः प्रयास करें।"
+                : "Could not reach the server. Please check your connection or try again in a few seconds."
+            );
+          }
           throw err;
         }
       }
@@ -617,10 +626,13 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
   const handleDeleteMyReport = async (reportId: number) => {
     setDeletingReportId(reportId);
     setErrorMsg(null);
+    // Optimistic UI: remove immediately and roll back if the server request fails
+    const previousReports = myReports;
+    setMyReports((prev) => prev.filter((r) => r.id !== reportId));
+    setConfirmDeleteId(null);
     try {
       const devId = getDeviceId();
       await deleteAreaReport(reportId, devId);
-      setConfirmDeleteId(null);
       await loadMyReports();
       await loadAreaAndOutlook(district, season, year, selectedCrop, taluk, village, false);
       await loadOfficerData(district, selectedCrop, taluk);
@@ -632,6 +644,7 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
           : "Your report has been deleted."
       );
     } catch (err: any) {
+      setMyReports(previousReports);
       setErrorMsg(err?.message || "Could not delete report.");
     } finally {
       setDeletingReportId(null);
@@ -1633,11 +1646,22 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
                             <input
                               type="number"
                               id="acresInput"
-                              value={acres}
+                              value={acres === 0 ? "" : String(acres)}
+                              placeholder="0"
                               min={0.5}
                               max={500}
                               step="0.5"
-                              onChange={(e) => setAcres(Number(e.target.value))}
+                              onChange={(e) => {
+                                const raw = e.target.value.replace(/^0+(?=\d)/, "");
+                                if (raw === "") {
+                                  setAcres(0);
+                                  return;
+                                }
+                                const parsed = Number(raw);
+                                if (!Number.isNaN(parsed)) {
+                                  setAcres(Math.min(500, Math.max(0, parsed)));
+                                }
+                              }}
                               className="w-full text-center text-3xl font-extrabold py-2.5 px-3 rounded-2xl border-2 border-stone-300 dark:border-stone-600 bg-white dark:bg-stone-900 text-stone-900 dark:text-white tabular-nums focus:border-fsa-green"
                             />
                             <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-stone-400">
@@ -1799,7 +1823,12 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
                           ? "आसान सलाह:"
                           : "Simple Tip:"}
                       </strong>{" "}
-                      {priceOutlook?.supply_summary_sentence}
+                      {priceOutlook?.supply_summary_sentence ||
+                        (language === "kn"
+                          ? "ನಿಮ್ಮ ವರದಿ ಸಲ್ಲಿಸಿದ ನಂತರ ಜಿಲ್ಲಾ ಪೂರೈಕೆ ಮತ್ತು ಬೆಲೆ ಮುನ್ನೋಟ ಇಲ್ಲಿ ಕಾಣಿಸುತ್ತದೆ. ಅಂತಿಮ ನಿರ್ಧಾರ ರೈತರದ್ದು."
+                          : language === "hi"
+                          ? "रिपोर्ट सबमिट करने के बाद जिले की आपूर्ति और मूल्य अनुमान यहाँ दिखेंगे। अंतिम निर्णय किसान का है।"
+                          : "Submit your acreage to see district supply trends and price outlook. The final decision is yours.")}
                     </div>
                   </div>
                 </div>

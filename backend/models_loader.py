@@ -1522,15 +1522,34 @@ class AdvisorService:
         year: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Provides aggregated crop area overview, graph series, analysis, and this-year price predictions."""
+        import math as _math
         import re as _re
 
         overview = self.area_repo.get_crop_area_overview(
             district=district, taluk=taluk, village=village, season=season, year=year
         )
 
+        # Compute a smooth reference acreage across reported crops so larger vs smaller
+        # acreage crops produce clearly distinct supply-and-demand price adjustments
+        # instead of immediately saturating at the -20% clamp.
+        crops_list = overview.get("crops", [])
+        positive_acres = [
+            float(c.get("total_acres") or c.get("avg_acres") or 0.0)
+            for c in crops_list
+            if float(c.get("total_acres") or c.get("avg_acres") or 0.0) > 0
+        ]
+        if len(positive_acres) >= 2:
+            # Geometric mean of reported crop acreages (symmetric relative supply benchmark)
+            ref_acres = _math.exp(sum(_math.log(a) for a in positive_acres) / len(positive_acres))
+            elasticity = -0.09
+        else:
+            # Single-crop fallback: smooth log curve around 25 acres
+            ref_acres = 25.0
+            elasticity = -0.08
+
         # Enrich each reported crop with real Karnataka baseline + supply-adjusted price prediction
         if self.history_df is not None and not self.history_df.empty:
-            for item in overview.get("crops", []):
+            for item in crops_list:
                 crop_name = str(item.get("crop") or "")
                 crop_key = _re.sub(r"[^a-z0-9]", "", crop_name.lower())
                 if "_crop_key" in self.history_df.columns:
@@ -1550,19 +1569,20 @@ class AdvisorService:
                 if base_price <= 0:
                     continue
 
-                avg_acres = float(item.get("avg_acres") or 0.0)
-                ref_acres = 5.0
-                ratio = avg_acres / ref_acres if ref_acres > 0 else 1.0
-                # Higher average planted acreage -> higher supply -> slight downward price pressure
-                # Elasticity -0.18, clamped to [-20%, +18%]
-                raw_impact = max(-0.20, min(0.18, -0.18 * (ratio - 1.0))) if avg_acres > 0 else 0.0
+                acres_val = float(item.get("total_acres") or item.get("avg_acres") or 0.0)
+                if acres_val > 0 and ref_acres > 0:
+                    # Smooth log-ratio supply elasticity: more acres -> lower ₹/qtl, fewer acres -> higher ₹/qtl
+                    raw_impact = max(-0.30, min(0.25, elasticity * _math.log(acres_val / ref_acres)))
+                else:
+                    raw_impact = 0.0
+
                 pred_price = round(base_price * (1.0 + raw_impact), -1)
                 pred_min = round(pred_price * 0.85, -1)
                 pred_max = round(pred_price * 1.15, -1)
 
-                if raw_impact <= -0.05:
+                if raw_impact <= -0.03:
                     sig = "higher_supply"
-                elif raw_impact >= 0.05:
+                elif raw_impact >= 0.03:
                     sig = "tighter_supply"
                 else:
                     sig = "normal"

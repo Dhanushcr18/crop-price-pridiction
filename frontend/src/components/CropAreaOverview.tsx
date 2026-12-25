@@ -110,28 +110,56 @@ export const CropAreaOverview: React.FC<CropAreaOverviewProps> = ({
   const [hoveredCrop, setHoveredCrop] = useState<string | null>(null);
   const [isSpeaking, setIsSpeaking] = useState<boolean>(false);
 
-  // Fetch overview whenever filters change or user clicks Refresh
+  // Fetch overview whenever filters change or user clicks Refresh (with automatic retries for cold starts)
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setErrorMsg(null);
-    getAreaOverview({ district, taluk, village, season, year })
-      .then((res) => {
-        if (!cancelled) {
-          setData(res);
-          setLoading(false);
+
+    const fetchWithRetry = async () => {
+      let lastErr: any;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          const res = await getAreaOverview({ district, taluk, village, season, year });
+          if (!cancelled) {
+            setData(res);
+            setLoading(false);
+          }
+          return;
+        } catch (err: any) {
+          lastErr = err;
+          const isNetworkErr =
+            err instanceof TypeError ||
+            String(err?.message || "").toLowerCase().includes("failed to fetch");
+          if (isNetworkErr && attempt < 2 && !cancelled) {
+            await new Promise((r) => setTimeout(r, 2500));
+            continue;
+          }
+          break;
         }
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setErrorMsg(err?.message || "Failed to load crop area overview");
-          setLoading(false);
-        }
-      });
+      }
+      if (!cancelled) {
+        const msg = String(lastErr?.message || "");
+        const isNetwork =
+          lastErr instanceof TypeError || msg.toLowerCase().includes("failed to fetch");
+        setErrorMsg(
+          isNetwork
+            ? language === "kn"
+              ? "ಸರ್ವರ್ ಸಂಪರ್ಕಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಕೆಲವು ಕ್ಷಣಗಳ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."
+              : language === "hi"
+              ? "सर्वर से कनेक्ट नहीं हो सका। कृपया कुछ सेकंड बाद पुनः प्रयास करें।"
+              : "Could not reach the server. It may be waking up — please retry in a few seconds."
+            : msg || "Failed to load crop area overview"
+        );
+        setLoading(false);
+      }
+    };
+
+    fetchWithRetry();
     return () => {
       cancelled = true;
     };
-  }, [district, taluk, village, season, year, refreshTick]);
+  }, [district, taluk, village, season, year, refreshTick, language]);
 
   // District lookup map for report counts
   const districtReportMap = useMemo(() => {
@@ -770,9 +798,18 @@ export const CropAreaOverview: React.FC<CropAreaOverviewProps> = ({
 
       {/* Error State */}
       {!loading && errorMsg && (
-        <div className="bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 rounded-2xl p-5 flex items-center gap-3 text-red-800 dark:text-red-300">
-          <AlertTriangle className="w-5 h-5 shrink-0" />
-          <p className="text-sm font-semibold">{errorMsg}</p>
+        <div className="bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 rounded-2xl p-5 flex items-center justify-between gap-3 flex-wrap text-red-800 dark:text-red-300">
+          <div className="flex items-center gap-3 min-w-0">
+            <AlertTriangle className="w-5 h-5 shrink-0" />
+            <p className="text-sm font-semibold">{errorMsg}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setRefreshTick((t) => t + 1)}
+            className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold transition-colors shrink-0"
+          >
+            {language === "kn" ? "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ" : language === "hi" ? "पुनः प्रयास करें" : "Retry"}
+          </button>
         </div>
       )}
 

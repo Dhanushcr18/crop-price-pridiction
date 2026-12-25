@@ -1,9 +1,11 @@
 """SQLite-backed farmer authentication and account management.
 
 Security hardening:
-- PBKDF2-HMAC-SHA256 (100,000 iterations) with per-user 16-byte random salt.
+- Argon2id password hashing (via argon2-cffi when installed) with automatic
+  transparent verification and re-hash upgrade for legacy PBKDF2-HMAC-SHA256 accounts.
 - Constant-time hash comparison via hmac.compare_digest.
 - Session tokens are cryptographically random (32 bytes) and stored ONLY as SHA-256 hashes.
+- Role-based access control (RBAC): farmer | officer | admin roles.
 - Per-phone brute-force lockout (5 failed logins -> 15-minute cooldown).
 - Uniform error message and dummy hashing on login to prevent account enumeration.
 - Strict input length bounds on all user-supplied fields.
@@ -30,6 +32,23 @@ LOCKOUT_SECONDS = 900  # 15 minutes
 _DUMMY_SALT = "00" * 16
 _failed_logins: Dict[str, Tuple[int, float]] = {}  # phone -> (count, first_failure_ts)
 _pg_initialized = False
+VALID_ROLES = {"farmer", "officer", "admin"}
+
+# Optional Argon2id hasher (recommended; install argon2-cffi in production)
+try:
+    from argon2 import PasswordHasher as _Argon2Hasher  # type: ignore
+    from argon2.exceptions import VerifyMismatchError as _Argon2Mismatch  # type: ignore
+
+    _argon2_hasher = _Argon2Hasher(
+        time_cost=2,
+        memory_cost=65536,  # 64 MiB
+        parallelism=2,
+    )
+    HAS_ARGON2 = True
+except ImportError:
+    _argon2_hasher = None
+    _Argon2Mismatch = Exception
+    HAS_ARGON2 = False
 
 
 def get_database_url() -> str:
@@ -94,10 +113,17 @@ def _get_conn():
                     salt TEXT NOT NULL,
                     default_mandi TEXT,
                     default_crop TEXT,
+                    role TEXT NOT NULL DEFAULT 'farmer',
                     created_at TEXT NOT NULL
                 )
                 """
             )
+            try:
+                cur.execute(
+                    "ALTER TABLE farmers ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'farmer'"
+                )
+            except Exception:
+                pass
             cur.execute(
                 """
                 CREATE TABLE IF NOT EXISTS sessions (
@@ -128,10 +154,18 @@ def _get_conn():
             salt TEXT NOT NULL,
             default_mandi TEXT,
             default_crop TEXT,
+            role TEXT NOT NULL DEFAULT 'farmer',
             created_at TEXT NOT NULL
         )
         """
     )
+    # Safe migration for existing SQLite databases created before RBAC
+    try:
+        cols = [r["name"] for r in conn.execute("PRAGMA table_info(farmers)").fetchall()]
+        if "role" not in cols:
+            conn.execute("ALTER TABLE farmers ADD COLUMN role TEXT NOT NULL DEFAULT 'farmer'")
+    except Exception:
+        pass
     conn.execute(
         """
         CREATE TABLE IF NOT EXISTS sessions (
@@ -167,6 +201,9 @@ def _normalize_phone(phone: str) -> str:
 
 
 def _hash_pin(pin: str, salt: str) -> str:
+    """Hash a password/PIN with Argon2id when available, else PBKDF2-HMAC-SHA256."""
+    if HAS_ARGON2 and _argon2_hasher is not None:
+        return _argon2_hasher.hash(pin)
     return hashlib.pbkdf2_hmac(
         "sha256",
         pin.encode("utf-8"),
@@ -175,11 +212,43 @@ def _hash_pin(pin: str, salt: str) -> str:
     ).hex()
 
 
+def _verify_pin(pin: str, stored_hash: str, salt: str) -> Tuple[bool, bool]:
+    """Verify a PIN against Argon2id or legacy PBKDF2 hash.
+
+    Returns (is_valid, needs_rehash).
+    """
+    if stored_hash.startswith("$argon2"):
+        if not HAS_ARGON2 or _argon2_hasher is None:
+            return False, False
+        try:
+            _argon2_hasher.verify(stored_hash, pin)
+            return True, _argon2_hasher.check_needs_rehash(stored_hash)
+        except Exception:
+            return False, False
+
+    expected = hashlib.pbkdf2_hmac(
+        "sha256",
+        pin.encode("utf-8"),
+        salt.encode("utf-8"),
+        100_000,
+    ).hex()
+    is_valid = hmac.compare_digest(expected, stored_hash)
+    return is_valid, (is_valid and HAS_ARGON2)
+
+
 def _row_to_profile(row: Any) -> Dict[str, Any]:
+    role = "farmer"
+    try:
+        val = row["role"]
+        if val in VALID_ROLES:
+            role = val
+    except (KeyError, IndexError):
+        role = "farmer"
     return {
         "id": row["id"],
         "name": row["name"],
         "phone": row["phone"],
+        "role": role,
         "default_mandi": row["default_mandi"],
         "default_crop": row["default_crop"],
         "created_at": row["created_at"],
@@ -274,10 +343,18 @@ def login_farmer(phone: str, pin: str) -> Dict[str, Any]:
             _record_failed_login(clean_phone)
             raise ValueError("Invalid mobile number or PIN/Password.")
 
-        expected_hash = _hash_pin(clean_pin, row["salt"])
-        if not hmac.compare_digest(expected_hash, row["pin_hash"]):
+        is_valid, needs_rehash = _verify_pin(clean_pin, row["pin_hash"], row["salt"])
+        if not is_valid:
             _record_failed_login(clean_phone)
             raise ValueError("Invalid mobile number or PIN/Password.")
+
+        if needs_rehash:
+            new_hash = _hash_pin(clean_pin, row["salt"])
+            _exec(
+                conn,
+                "UPDATE farmers SET pin_hash = ? WHERE id = ?",
+                (new_hash, row["id"]),
+            )
 
         _failed_logins.pop(clean_phone, None)
 
