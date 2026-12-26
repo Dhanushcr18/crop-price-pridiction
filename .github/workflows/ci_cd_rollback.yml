@@ -43,9 +43,11 @@ jobs:
       - name: Post-deploy health check
         id: health
         continue-on-error: true
+        env:
+          HEALTHCHECK_URL: ${{ vars.HEALTHCHECK_URL }}
         run: |
           for i in 1 2 3 4 5; do
-            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 "${{ vars.HEALTHCHECK_URL }}")
+            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 "$HEALTHCHECK_URL")
             echo "Attempt $i -> HTTP $code"
             if [ "$code" = "200" ]; then exit 0; fi
             sleep 6
@@ -53,10 +55,16 @@ jobs:
           exit 1
 
       - name: Trigger automated rollback webhook on failure
-        if: steps.health.outcome == 'failure' && secrets.ROLLBACK_WEBHOOK_URL != ''
+        if: steps.health.outcome == 'failure'
+        env:
+          ROLLBACK_WEBHOOK_URL: ${{ secrets.ROLLBACK_WEBHOOK_URL }}
         run: |
+          if [ -z "$ROLLBACK_WEBHOOK_URL" ]; then
+            echo "ROLLBACK_WEBHOOK_URL secret is not configured; skipping rollback webhook."
+            exit 1
+          fi
           echo "Health check failed; triggering automated rollback!"
-          curl -sf -X POST "${{ secrets.ROLLBACK_WEBHOOK_URL }}" \
+          curl -sf -X POST "$ROLLBACK_WEBHOOK_URL" \
             -H "Content-Type: application/json" \
-            -d '{"reason":"post-deploy healthcheck failed","sha":"${{ github.sha }}"}'
+            -d "{\"reason\":\"post-deploy healthcheck failed\",\"sha\":\"${{ github.sha }}\"}"
           exit 1
