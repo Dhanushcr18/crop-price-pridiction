@@ -19,19 +19,19 @@ export const ConfidenceBadge: React.FC<ConfidenceBadgeProps> = ({
   const configMap: Record<string, { bg: string; text: string; border: string; icon: string }> = {
     high: {
       bg: "bg-primary-tint dark:bg-primary/20",
-      text: "text-primary dark:text-primary-dark",
-      border: "border-primary/30",
-      icon: "verified",
+      text: "text-official dark:text-primary-dark",
+      border: "border-primary/25",
+      icon: "check_circle",
     },
     medium: {
       bg: "bg-caution-light dark:bg-caution/20",
-      text: "text-caution dark:text-caution-dark",
+      text: "text-[#6B3700] dark:text-caution-dark",
       border: "border-caution/30",
       icon: "info",
     },
     low: {
       bg: "bg-caution-light dark:bg-caution/20",
-      text: "text-caution dark:text-caution-dark",
+      text: "text-[#6B3700] dark:text-caution-dark",
       border: "border-caution/40",
       icon: "warning",
     },

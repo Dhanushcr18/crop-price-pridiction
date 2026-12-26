@@ -15,9 +15,9 @@ export const SourceBadge: React.FC<SourceBadgeProps> = ({
 
   return (
     <span
-      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold tracking-wide uppercase select-none shrink-0 ${
+      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold tracking-wide uppercase select-none shrink-0 ${
         isMeasured
-          ? "bg-primary-tint dark:bg-primary/20 text-primary dark:text-primary-dark border border-primary/20"
+          ? "bg-official-tint dark:bg-official/30 text-official-ink dark:text-primary-dark border border-official/20"
           : "bg-surface-high dark:bg-surface-high-dark text-ink-muted dark:text-ink-muted-dark border border-divider dark:border-divider-dark"
       } ${className}`}
     >

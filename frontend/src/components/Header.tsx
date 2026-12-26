@@ -66,7 +66,7 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 dark:bg-surface-dark/95 backdrop-blur-md border-b border-divider dark:border-divider-dark select-none">
+    <header className="sticky top-0 z-40 bg-white dark:bg-surface-dark border-b border-divider dark:border-divider-dark select-none shadow-touch">
       {/* 1. SYNTHETIC DATA BANNER (Strict Hard Rule: On Every Screen, Non-Dismissible) */}
       {isSynthetic && (
         <AlertBanner type="synthetic" message={t.syntheticBanner} />
@@ -84,53 +84,73 @@ export const Header: React.FC<HeaderProps> = ({
       {!isOnline && <AlertBanner type="offline" message={t.offlineBanner} />}
 
       {/* Main Bar: Logo, Online Dot, Language Switcher, Settings */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-3">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-3">
         {/* Brand */}
-        <Link href="/" className="flex items-center gap-2.5 min-w-0 focus:outline-none">
-          <div className="w-10 h-10 rounded-xl bg-white border border-divider/70 dark:border-divider-dark flex items-center justify-center shadow-sm p-1 shrink-0 overflow-hidden">
+        <Link href="/" className="flex items-center gap-3 min-w-0 focus:outline-none group">
+          <div className="w-11 h-11 rounded-2xl bg-primary border border-primary/20 flex items-center justify-center shadow-touch p-1.5 shrink-0 overflow-hidden transition-transform duration-fast group-hover:scale-[1.03]">
             <img
               src="/logo-mark.webp"
               alt={t.appName}
               width={36}
               height={36}
               decoding="async"
-              className="w-full h-full object-contain"
+              className="w-full h-full object-contain brightness-0 invert"
             />
           </div>
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <h1 className="font-extrabold text-base sm:text-lg text-ink dark:text-ink-dark truncate leading-tight">
+            <div className="flex items-center gap-2 min-w-0">
+              <h1 className="font-bold text-base sm:text-lg text-ink dark:text-ink-dark truncate leading-tight tracking-tight">
                 {t.appName}
               </h1>
-              {/* Online/Offline status dot */}
+              <span className="hidden md:inline text-divider dark:text-divider-dark" aria-hidden="true">
+                |
+              </span>
+              <span className="hidden md:inline text-sm font-semibold text-official dark:text-primary-dark truncate">
+                {language === "kn" ? "Farmer Sell Advisor" : "ರೈತ ಮಾರಾಟ ಸಲಹೆಗಾರ"}
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5 mt-0.5">
               <span
                 className={`w-2 h-2 rounded-full shrink-0 ${
                   isOnline ? "bg-primary" : "bg-caution"
                 }`}
                 title={isOnline ? t.online : t.offline}
               />
+              <span className="text-[11px] font-semibold text-official dark:text-primary-dark truncate">
+                {isOnline
+                  ? language === "kn"
+                    ? "ಲೈವ್ ಕರ್ನಾಟಕ APMC ಸಿಂಕ್"
+                    : language === "hi"
+                    ? "लाइव कर्नाटक APMC सिंक"
+                    : "Live Karnataka APMC Sync"
+                  : t.offline}
+              </span>
             </div>
-            <p className="text-xs text-ink-muted dark:text-ink-muted-dark truncate hidden sm:block">
-              {t.appTagline}
-            </p>
           </div>
         </Link>
 
         {/* Right Controls: Account/Login, Language Switcher & Settings */}
         <div className="flex items-center gap-2 shrink-0">
+          {!hideLanguageSwitcher && (
+            <LanguageSwitcher
+              currentLanguage={language}
+              onLanguageChange={onLanguageChange}
+            />
+          )}
+
           {farmer ? (
-            <div className="flex items-center gap-1.5 bg-primary/10 border border-primary/20 rounded-xl px-2.5 py-1.5">
+            <div className="flex items-center gap-1.5 bg-primary-tint dark:bg-primary/20 border border-primary/25 rounded-xl px-3 min-h-[44px]">
               <span className="material-symbols-outlined text-primary text-[18px]">
                 account_circle
               </span>
-              <span className="text-xs font-extrabold text-primary max-w-[90px] truncate hidden sm:inline">
+              <span className="text-xs font-bold text-official dark:text-primary-dark max-w-[90px] truncate hidden sm:inline">
                 {farmer.name}
               </span>
               <button
                 type="button"
                 onClick={handleLogout}
                 title={language === "kn" ? "ಲಾಗ್ ಔಟ್" : language === "hi" ? "लॉग आउट" : "Log out"}
-                className="text-[11px] font-bold text-ink-muted hover:text-red-600 px-1 transition-colors"
+                className="text-[11px] font-bold text-ink-muted hover:text-risk px-1 transition-colors"
               >
                 {language === "kn" ? "ನಿರ್ಗಮಿಸಿ" : language === "hi" ? "लॉग आउट" : "Logout"}
               </button>
@@ -138,9 +158,9 @@ export const Header: React.FC<HeaderProps> = ({
           ) : (
             <Link
               href="/login"
-              className="h-10 px-3 rounded-xl bg-primary text-white text-xs font-extrabold flex items-center gap-1.5 shadow-touch hover:opacity-95 transition-opacity"
+              className="min-h-[44px] px-3.5 rounded-xl bg-white dark:bg-surface-low-dark border border-divider dark:border-divider-dark hover:bg-surface-low text-ink dark:text-ink-dark text-xs font-bold flex items-center gap-1.5 shadow-touch transition-colors"
             >
-              <span className="material-symbols-outlined text-[18px]">
+              <span className="material-symbols-outlined text-[18px] text-official dark:text-primary-dark">
                 person
               </span>
               <span className="hidden sm:inline">
@@ -149,19 +169,12 @@ export const Header: React.FC<HeaderProps> = ({
             </Link>
           )}
 
-          {!hideLanguageSwitcher && (
-            <LanguageSwitcher
-              currentLanguage={language}
-              onLanguageChange={onLanguageChange}
-            />
-          )}
-
           {onOpenSettings && (
             <button
               type="button"
               aria-label={t.settings}
               onClick={onOpenSettings}
-              className="w-10 h-10 rounded-xl bg-surface-low dark:bg-surface-low-dark border border-divider dark:border-divider-dark flex items-center justify-center text-ink-muted hover:text-ink dark:text-ink-muted-dark dark:hover:text-ink-dark transition-colors touch-press"
+              className="w-11 h-11 rounded-xl bg-white dark:bg-surface-low-dark border border-divider dark:border-divider-dark hover:bg-surface-low flex items-center justify-center text-ink-muted hover:text-ink dark:text-ink-muted-dark dark:hover:text-ink-dark transition-colors shadow-touch touch-press"
             >
               <span className="material-symbols-outlined text-[20px]">
                 settings

@@ -711,93 +711,245 @@ export default function HomePage() {
             : "max-w-7xl px-4 sm:px-6 lg:px-8 py-4 sm:py-6"
         }`}
       >
-        {/* ================= 1. WELCOME SCREEN (Kiosk Language Selection) ================= */}
+        {/* ================= 1. WELCOME SCREEN (Stitch Sunlight Agritech Hero) ================= */}
         {!hasStarted && (
-          <div className="flex-1 flex flex-col justify-center items-center text-center py-6 sm:py-12 space-y-8 animate-in fade-in duration-fast max-w-4xl mx-auto w-full">
-            {/* Kiosk Station Badge */}
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-primary-tint dark:bg-primary/20 text-primary dark:text-primary-dark font-bold text-xs sm:text-sm border border-primary/20">
-              <span className="material-symbols-outlined text-[18px]">agriculture</span>
-              <span>{t.stationDepartment}</span>
-            </div>
+          <div className="flex-1 flex flex-col gap-10 py-6 sm:py-10 page-transition w-full">
+            {/* Hero 12-Column Grid */}
+            <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+              <div className="lg:col-span-7 flex flex-col gap-5">
+                <div className="inline-flex items-center gap-2 self-start px-3.5 py-1.5 rounded-full bg-official-tint dark:bg-official/30 text-official-ink dark:text-primary-dark font-semibold text-xs sm:text-sm border border-official/15">
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">verified</span>
+                  <span>{t.stationDepartment}</span>
+                </div>
 
-            <div className="w-64 sm:w-72 md:w-80 aspect-[320/214] mx-auto rounded-3xl dark:bg-white/95 dark:p-4 dark:shadow-sm flex items-center justify-center">
-              <img
-                src="/logo.webp"
-                alt="Farmer Sell Advisor"
-                width={320}
-                height={214}
-                decoding="async"
-                className="w-full h-full object-contain drop-shadow-sm"
-              />
-            </div>
+                <h1 className="text-3xl sm:text-4xl lg:text-[44px] lg:leading-[52px] font-bold text-ink dark:text-ink-dark tracking-tight text-balance">
+                  {t.welcomeTitle}
+                </h1>
 
-            <div className="space-y-2 max-w-2xl">
-              <h1 className="text-3xl sm:text-4xl font-black text-ink dark:text-ink-dark leading-tight tracking-tight">
-                {t.welcomeTitle}
-              </h1>
-              <p className="text-base sm:text-lg text-ink-muted dark:text-ink-muted-dark leading-relaxed">
-                {t.welcomeSubtitle}
-              </p>
-            </div>
+                <p className="text-base sm:text-lg text-ink-muted dark:text-ink-muted-dark leading-relaxed max-w-2xl">
+                  {t.welcomeSubtitle}
+                </p>
 
-            {/* Language Selector: 3 Large Cards shown only in their native script */}
-            <div className="w-full max-w-xl space-y-3 pt-2 text-left">
-              <span className="text-xs font-bold uppercase tracking-wider text-ink-muted dark:text-ink-muted-dark block text-center">
-                {t.chooseLanguage}
-              </span>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                {[
-                  { code: "kn" as Language, label: "ಕನ್ನಡ", sub: "ಕರ್ನಾಟಕದ ರೈತರಿಗೆ" },
-                  { code: "hi" as Language, label: "हिन्दी", sub: "सटीक मंडी भाव" },
-                  { code: "en" as Language, label: "English", sub: "Decision Intelligence" },
-                ].map((langChoice) => {
-                  const isSelected = language === langChoice.code;
-                  return (
-                    <button
-                      key={langChoice.code}
-                      data-lang={langChoice.code}
-                      type="button"
-                      onClick={() => handleStartWelcome(langChoice.code)}
-                      className={`w-full min-h-[96px] p-4 rounded-2xl border flex flex-col justify-between transition-all duration-fast select-none touch-press text-left ${
-                        isSelected
-                          ? "bg-white dark:bg-surface-dark border-2 border-primary shadow-touch ring-2 ring-primary/20"
-                          : "bg-white dark:bg-surface-dark border-divider dark:border-divider-dark hover:border-ink-subtle"
-                      }`}
+                {/* Primary & Secondary Action Row */}
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <div className="w-full sm:w-auto">
+                    <Button
+                      variant="primary"
+                      size="lg"
+                      onClick={() => handleStartWelcome()}
+                      className="w-full sm:w-auto px-8"
                     >
-                      <div className="flex items-center justify-between w-full">
-                        <span className="font-extrabold text-xl text-ink dark:text-ink-dark">
-                          {langChoice.label}
-                        </span>
-                        <span className="w-7 h-7 rounded-full bg-surface-low dark:bg-surface-low-dark flex items-center justify-center text-primary text-sm font-bold">
-                          🔊
-                        </span>
-                      </div>
-                      <span className="text-xs text-ink-muted dark:text-ink-muted-dark font-medium mt-2">
-                        {langChoice.sub}
+                      <span>{t.startBtn}</span>
+                      <span className="material-symbols-outlined ml-2 text-[20px]">
+                        arrow_forward
                       </span>
-                    </button>
-                  );
-                })}
+                    </Button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHasStarted(true);
+                      setActiveMode("crop_area_overview");
+                    }}
+                    className="w-full sm:w-auto min-h-[56px] px-5 rounded-xl bg-white dark:bg-surface-dark border border-divider dark:border-divider-dark hover:bg-surface-low text-ink dark:text-ink-dark font-semibold text-sm sm:text-base inline-flex items-center justify-center gap-2 shadow-card transition-colors touch-press"
+                  >
+                    <span className="material-symbols-outlined text-[20px] text-official dark:text-primary-dark" aria-hidden="true">
+                      analytics
+                    </span>
+                    <span>
+                      {language === "kn"
+                        ? "ಬೆಳೆ ವಿಸ್ತೀರ್ಣ ಮತ್ತು ಪೂರೈಕೆ"
+                        : language === "hi"
+                        ? "फसल क्षेत्र और आपूर्ति"
+                        : "Explore Crop Area & Supply"}
+                    </span>
+                  </button>
+                </div>
+
+                {/* Native Language Selector Cards */}
+                <div className="w-full space-y-2.5 pt-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-ink-subtle dark:text-ink-muted-dark block">
+                    {t.chooseLanguage}
+                  </span>
+
+                  <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+                    {[
+                      { code: "kn" as Language, label: "ಕನ್ನಡ", sub: "ಕರ್ನಾಟಕ ರೈತರಿಗೆ" },
+                      { code: "hi" as Language, label: "हिन्दी", sub: "सटीक मंडी भाव" },
+                      { code: "en" as Language, label: "English", sub: "Price Intelligence" },
+                    ].map((langChoice) => {
+                      const isSelected = language === langChoice.code;
+                      return (
+                        <button
+                          key={langChoice.code}
+                          data-lang={langChoice.code}
+                          type="button"
+                          onClick={() => handleStartWelcome(langChoice.code)}
+                          className={`w-full min-h-[82px] p-3.5 rounded-xl border flex flex-col justify-between transition-colors duration-fast select-none touch-press text-left shadow-touch ${
+                            isSelected
+                              ? "bg-white dark:bg-surface-dark border-2 border-primary ring-2 ring-primary/15"
+                              : "bg-white dark:bg-surface-dark border-divider dark:border-divider-dark hover:bg-surface-low"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between w-full gap-1">
+                            <span className="font-bold text-base sm:text-lg text-ink dark:text-ink-dark truncate">
+                              {langChoice.label}
+                            </span>
+                            {isSelected && (
+                              <span className="material-symbols-outlined text-[18px] text-primary shrink-0">
+                                check_circle
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-[11px] sm:text-xs text-ink-muted dark:text-ink-muted-dark font-medium mt-1 truncate">
+                            {langChoice.sub}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <p className="text-xs sm:text-sm text-official dark:text-primary-dark font-semibold flex items-center gap-1.5">
+                  <span className="material-symbols-outlined text-[18px] text-primary">verified</span>
+                  <span>{t.welcomePromise}</span>
+                </p>
               </div>
-            </div>
 
-            <div className="w-full max-w-sm pt-2">
-              <Button
-                variant="primary"
-                size="touch"
-                onClick={() => handleStartWelcome()}
-              >
-                <span>{t.startBtn}</span>
-                <span className="material-symbols-outlined ml-2 text-[20px]">
-                  arrow_forward
-                </span>
-              </Button>
-            </div>
+              {/* Right Visual Showcase Card */}
+              <div className="lg:col-span-5">
+                <div className="rounded-3xl overflow-hidden border border-divider dark:border-divider-dark bg-white dark:bg-surface-dark shadow-elevated">
+                  <div className="bg-gradient-to-br from-surface-low via-cream to-primary-tint/60 dark:from-surface-low-dark dark:to-surface-dark p-8 sm:p-10 flex items-center justify-center">
+                    <div className="w-60 sm:w-72 aspect-[320/214] rounded-2xl dark:bg-white/95 dark:p-4 flex items-center justify-center">
+                      <img
+                        src="/logo.webp"
+                        alt="Farmer Sell Advisor"
+                        width={320}
+                        height={214}
+                        decoding="async"
+                        className="w-full h-full object-contain drop-shadow-sm"
+                      />
+                    </div>
+                  </div>
+                  <div className="px-5 py-4 bg-surface-low dark:bg-surface-low-dark border-t border-divider dark:border-divider-dark flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium text-ink-muted dark:text-ink-muted-dark">
+                        {language === "kn"
+                          ? "ಕರ್ನಾಟಕ APMC ಮಾರುಕಟ್ಟೆ ಸ್ಥಿತಿ"
+                          : language === "hi"
+                          ? "कर्नाटक APMC मंडी स्थिति"
+                          : "Karnataka APMC Market Pulse"}
+                      </p>
+                      <p className="text-base font-bold text-ink dark:text-ink-dark tabular-nums truncate">
+                        {health?.last_data_date
+                          ? `${language === "kn" ? "ಕೊನೆಯ ನವೀಕರಣ" : "Updated"}: ${health.last_data_date}`
+                          : "30+ Districts · Live Rates"}
+                      </p>
+                    </div>
+                    <span className="px-2.5 py-1 rounded-full bg-primary-tint text-official-ink text-xs font-semibold border border-primary/20 shrink-0">
+                      {language === "kn" ? "ಅಧಿಕೃತ APMC" : language === "hi" ? "आधिकारिक APMC" : "Official APMC"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </section>
 
-            <p className="text-xs sm:text-sm text-primary dark:text-primary-dark font-bold">
-              ✓ {t.welcomePromise}
-            </p>
+            {/* 4 Value-Proposition Feature Cards (Stitch Design) */}
+            <section className="flex flex-col gap-4">
+              <h2 className="text-lg sm:text-xl font-bold text-ink dark:text-ink-dark">
+                {language === "kn"
+                  ? "ನಿಜವಾದ ಮಾರಾಟ ನಿರ್ಧಾರಗಳಿಗಾಗಿ ನಿರ್ಮಿಸಲಾಗಿದೆ"
+                  : language === "hi"
+                  ? "सही बिक्री निर्णयों के लिए बनाया गया"
+                  : "Built for real harvest decisions"}
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
+                {[
+                  {
+                    icon: "storefront",
+                    tone: "bg-primary-tint text-primary",
+                    title:
+                      language === "kn"
+                        ? "ಲೈವ್ APMC ಮಂಡಿ ಹೋಲಿಕೆ"
+                        : language === "hi"
+                        ? "लाइव APMC मंडी तुलना"
+                        : "Live APMC Mandi Comparison",
+                    desc:
+                      language === "kn"
+                        ? "ಸಾಗಣೆ ವೆಚ್ಚ ಮತ್ತು APMC ಸೆಸ್ ಕಳೆದ ನಂತರ ನಿವ್ವಳ ಆದಾಯ ₹/qtl ಆಧಾರದಲ್ಲಿ ಮಂಡಿಗಳ ಶ್ರೇಯಾಂಕ."
+                        : language === "hi"
+                        ? "भाड़ा और 1.5% APMC सेस घटाकर शुद्ध आमदनी ₹/qtl के आधार पर मंडी रैंकिंग।"
+                        : "Ranks nearby mandis by net take-home ₹/qtl after transport cost and 1.5% APMC cess.",
+                  },
+                  {
+                    icon: "trending_up",
+                    tone: "bg-caution-light text-[#854500]",
+                    title:
+                      language === "kn"
+                        ? "7–30 ದಿನಗಳ ಬೆಲೆ ಮುನ್ಸೂಚನೆ"
+                        : language === "hi"
+                        ? "7–30 दिन का भाव पूर्वानुमान"
+                        : "7–30 Day Price Forecast",
+                    desc:
+                      language === "kn"
+                        ? "ಬೆಳೆ ಸಂಗ್ರಹಿಸುವ ಮೊದಲು ಅಂದಾಜು ಬೆಲೆ ಶ್ರೇಣಿ ಮತ್ತು ಸಂಗ್ರಹಣಾ ನಷ್ಟದ ಮಾಹಿತಿ."
+                        : language === "hi"
+                        ? "फसल रोकने से पहले अनुमानित भाव सीमा और भंडारण नुकसान का हिसाब।"
+                        : "Shows projected price bands and storage shrinkage trade-offs before you decide to hold.",
+                  },
+                  {
+                    icon: "verified_user",
+                    tone: "bg-official-tint text-official-ink",
+                    title:
+                      language === "kn"
+                        ? "ಪ್ರಾಮಾಣಿಕ ವಿಶ್ವಾಸಾರ್ಹತೆ ರೇಟಿಂಗ್"
+                        : language === "hi"
+                        ? "ईमानदार भरोसेमंद रेटिंग"
+                        : "Honest Confidence Rating",
+                    desc:
+                      language === "kn"
+                        ? "ಯಾವಾಗ ನಂಬಬೇಕು ಮತ್ತು ಯಾವಾಗ ಎಚ್ಚರಿಕೆ ವಹಿಸಬೇಕು ಎಂಬುದನ್ನು ಸ್ಪಷ್ಟವಾಗಿ ತೋರಿಸುತ್ತದೆ."
+                        : language === "hi"
+                        ? "हर पूर्वानुमान की सरल अनुमान से तुलना ताकि आपको सटीक भरोसा मिले।"
+                        : "Audits every forecast against simple guesses so you know when to trust or use caution.",
+                  },
+                  {
+                    icon: "record_voice_over",
+                    tone: "bg-primary-tint text-primary",
+                    title:
+                      language === "kn"
+                        ? "ಕನ್ನಡ / ಹಿಂದಿ / ಇಂಗ್ಲಿಷ್ ಧ್ವನಿ"
+                        : language === "hi"
+                        ? "कन्नड़ / हिन्दी / अंग्रेज़ी आवाज़"
+                        : "Kannada / Hindi / English Voice",
+                    desc:
+                      language === "kn"
+                        ? "ನಿಮ್ಮ ಮಾರಾಟ ಸಲಹೆ ಮತ್ತು ಮಂಡಿ ವಿವರಗಳನ್ನು ಕನ್ನಡ, ಹಿಂದಿ ಅಥವಾ ಇಂಗ್ಲಿಷ್‌ನಲ್ಲಿ ಕೇಳಿ."
+                        : language === "hi"
+                        ? "अपनी बिक्री सलाह और मंडी विवरण अपनी भाषा में सुनें।"
+                        : "Listen to your sell verdict and mandi breakdown aloud in Kannada, Hindi, or English.",
+                  },
+                ].map((feat) => (
+                  <article
+                    key={feat.icon}
+                    className="h-full bg-white dark:bg-surface-dark border border-divider dark:border-divider-dark rounded-2xl p-5 shadow-card flex flex-col gap-3"
+                  >
+                    <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${feat.tone}`}>
+                      <span className="material-symbols-outlined text-[22px]" aria-hidden="true">
+                        {feat.icon}
+                      </span>
+                    </div>
+                    <h3 className="font-semibold text-base text-ink dark:text-ink-dark leading-snug">
+                      {feat.title}
+                    </h3>
+                    <p className="text-xs sm:text-sm text-ink-muted dark:text-ink-muted-dark leading-relaxed">
+                      {feat.desc}
+                    </p>
+                  </article>
+                ))}
+              </div>
+            </section>
           </div>
         )}
 

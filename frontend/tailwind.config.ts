@@ -58,27 +58,33 @@ const config: Config = {
           light: "#FFEBEE",
         },
         cream: {
-          DEFAULT: "#FAF7F0", // Outdoor sunlight-tested warm background
+          DEFAULT: "#FFF9ED", // Sunlight Agritech warm alabaster background
           dark: "#141210",
         },
         surface: {
           DEFAULT: "#FFFFFF",
           dark: "#201C19",
-          low: "#F5F2EB",
+          low: "#F9F3E6",
           "low-dark": "#28231F",
-          high: "#EAE5DB",
+          mid: "#F4EDE1",
+          high: "#EEE8DB",
           "high-dark": "#342E28",
         },
         ink: {
-          DEFAULT: "#1C1917", // Deep brown-black for high contrast readability
-          muted: "#57534E",
-          subtle: "#78716C",
-          dark: "#FAF7F0",
+          DEFAULT: "#1E1B14", // Deep charcoal-earth for bright daylight readability
+          muted: "#40493D",
+          subtle: "#707A6C",
+          dark: "#FFF9ED",
           "muted-dark": "#A8A29E",
         },
         divider: {
-          DEFAULT: "#E2DDD3",
+          DEFAULT: "#D5CFC2",
           dark: "#3A332C",
+        },
+        official: {
+          DEFAULT: "#1B4D3E",
+          tint: "#BAEED9",
+          ink: "#133B2E",
         },
       },
       fontFamily: {
@@ -108,9 +114,9 @@ const config: Config = {
         touch: "56px",
       },
       boxShadow: {
-        touch: "0 2px 4px rgba(28, 25, 23, 0.06)",
-        card: "0 1px 3px rgba(28, 25, 23, 0.08), 0 1px 2px rgba(28, 25, 23, 0.04)",
-        elevated: "0 4px 12px rgba(28, 25, 23, 0.12)",
+        touch: "0 2px 6px rgba(30, 27, 20, 0.06)",
+        card: "0 2px 10px rgba(30, 27, 20, 0.05), 0 1px 2px rgba(30, 27, 20, 0.03)",
+        elevated: "0 6px 18px rgba(30, 27, 20, 0.08)",
       },
       transitionDuration: {
         fast: "150ms", // Motion under 200ms per design spec

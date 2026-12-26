@@ -48,28 +48,29 @@ export const BottomNav: React.FC<BottomNavProps> = ({ language }) => {
   return (
     <nav
       aria-label="Main Navigation"
-      className="sticky bottom-0 z-40 w-full bg-white/95 dark:bg-surface-dark/95 backdrop-blur-md border-t border-divider dark:border-divider-dark select-none shadow-elevated"
+      className="sticky bottom-0 z-40 w-full bg-white dark:bg-surface-dark border-t border-divider dark:border-divider-dark select-none shadow-elevated"
     >
-      <div className="max-w-lg mx-auto grid grid-cols-5 h-16 px-1">
+      <div className="max-w-7xl mx-auto grid grid-cols-5 gap-1 sm:gap-2 px-2 sm:px-6 lg:px-8 py-1.5">
         {navItems.map((item) => {
           return (
             <Link
               key={item.href}
               href={item.href}
-              className={`flex flex-col items-center justify-center min-h-[56px] transition-colors duration-fast rounded-xl py-1 ${
+              aria-current={item.isActive ? "page" : undefined}
+              className={`flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2 min-h-[56px] px-2 rounded-xl transition-colors duration-fast ${
                 item.isActive
-                  ? "text-primary dark:text-primary-dark font-black"
-                  : "text-ink-muted hover:text-ink dark:text-ink-muted-dark dark:hover:text-ink-dark font-semibold"
+                  ? "bg-primary-tint dark:bg-primary/20 text-official dark:text-primary-dark font-bold"
+                  : "text-ink-muted hover:bg-surface-low hover:text-ink dark:text-ink-muted-dark dark:hover:bg-surface-low-dark dark:hover:text-ink-dark font-semibold"
               }`}
             >
               <span
-                className={`material-symbols-outlined text-[24px] ${
-                  item.isActive ? "font-bold scale-110" : ""
+                className={`material-symbols-outlined text-[22px] ${
+                  item.isActive ? "text-primary dark:text-primary-dark" : ""
                 }`}
               >
                 {item.icon}
               </span>
-              <span className="text-[11px] leading-tight mt-0.5 truncate max-w-full px-1">
+              <span className="text-[11px] sm:text-sm leading-tight truncate max-w-full">
                 {item.label}
               </span>
             </Link>
