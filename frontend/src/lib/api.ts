@@ -23,7 +23,54 @@ import {
 } from "../types/api";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
-const DEFAULT_API_TIMEOUT_MS = 15000;
+const DEFAULT_API_TIMEOUT_MS = 12000;
+
+export function readCachedValue<T>(cacheKey: string): T | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(`fsa_v4_cache_${cacheKey}`);
+    if (!raw) return null;
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
+
+export function getAreaOverviewCacheKey(params?: {
+  district?: string;
+  taluk?: string;
+  village?: string;
+  season?: string;
+  year?: string;
+}): string {
+  const searchParams = new URLSearchParams();
+  if (params?.district && params.district !== "All") searchParams.set("district", params.district);
+  if (params?.taluk && params.taluk !== "All") searchParams.set("taluk", params.taluk);
+  if (params?.village && params.village !== "All") searchParams.set("village", params.village);
+  if (params?.season && params.season !== "All") searchParams.set("season", params.season);
+  if (params?.year && params.year !== "All") searchParams.set("year", params.year);
+  return `area_overview_${searchParams.toString() || "all"}`;
+}
+
+export function readCachedAreaOverview(params?: {
+  district?: string;
+  taluk?: string;
+  village?: string;
+  season?: string;
+  year?: string;
+}): CropAreaOverviewResponse | null {
+  return readCachedValue<CropAreaOverviewResponse>(getAreaOverviewCacheKey(params));
+}
+
+export function readCachedMandisForCrop(crop: string): MandiDetailItem[] | null {
+  const searchParams = new URLSearchParams();
+  if (crop) searchParams.set("crop", crop);
+  const qs = searchParams.toString();
+  const cacheKey = crop
+    ? `reported_mandis_by_crop_${qs}`
+    : `mandis_filtered_${qs}`;
+  return readCachedValue<MandiDetailItem[]>(cacheKey);
+}
 
 async function fetchWithTimeout(
   url: string,
@@ -308,15 +355,32 @@ export async function getAreaOverview(params?: {
   if (params?.village && params.village !== "All") searchParams.set("village", params.village);
   if (params?.season && params.season !== "All") searchParams.set("season", params.season);
   if (params?.year && params.year !== "All") searchParams.set("year", params.year);
+  const cacheKey = getAreaOverviewCacheKey(params);
   searchParams.set("_t", String(Date.now()));
   const qs = searchParams.toString();
-  const res = await fetch(`${API_BASE}/api/area-overview?${qs}`, {
-    cache: "no-store",
-  });
-  if (!res.ok) {
-    throw new Error(`API error: ${res.status} ${res.statusText}`);
+  try {
+    const res = await fetchWithTimeout(`${API_BASE}/api/area-overview?${qs}`, {
+      cache: "no-store",
+    });
+    if (!res.ok) {
+      throw new Error(`API error: ${res.status} ${res.statusText}`);
+    }
+    const data: CropAreaOverviewResponse = await res.json();
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.setItem(`fsa_v4_cache_${cacheKey}`, JSON.stringify(data));
+      } catch {
+        // quota exceeded or private mode
+      }
+    }
+    return data;
+  } catch (err) {
+    const cached = readCachedValue<CropAreaOverviewResponse>(cacheKey);
+    if (cached) {
+      return cached;
+    }
+    throw err;
   }
-  return res.json();
 }
 
 // ---------------------------------------------------------------------------

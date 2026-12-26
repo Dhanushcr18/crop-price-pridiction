@@ -61,6 +61,7 @@ import {
   getPricesCompare,
   postWhereToSellSpatial,
   getCoverageSummary,
+  readCachedMandisForCrop,
 } from "../lib/api";
 import { formatCurrency, formatPercent } from "../lib/formatter";
 import defaultCrops from "../data/masterCrops.json";
@@ -79,6 +80,22 @@ function isTrainedMandi(_m: MandiDetailItem): boolean {
 function isTrainedDistrict(_d: DistrictInfo): boolean {
   return true;
 }
+
+const DEFAULT_MANDI_LIST: MandiDetailItem[] = (defaultMandis as any[]).map((m) => ({
+  mandi_id: m.mandi_id || "",
+  name: m.name_en || m.raw_market_name || m.mandi_id || "",
+  name_en: m.name_en || m.raw_market_name || m.mandi_id || "",
+  name_kn: m.name_kn || m.name_en || "",
+  district: m.district_en || "",
+  district_en: m.district_en || "",
+  district_kn: m.district_kn || m.district_en || "",
+  lat: m.lat ?? null,
+  lon: m.lon ?? null,
+  tier: "Tier A",
+  is_quarantined: false,
+  all_quarantined: false,
+  has_data: true,
+})) as MandiDetailItem[];
 
 export default function HomePage() {
   const [language, setLanguage] = useState<Language>("kn");
@@ -101,7 +118,7 @@ export default function HomePage() {
   // Dynamic master data loaded from trained Karnataka backend.
   const [crops, setCrops] = useState<CropInfo[]>(() => defaultCrops as any[]);
   const [districts, setDistricts] = useState<DistrictInfo[]>(() => defaultDistricts as any[]);
-  const [mandis, setMandis] = useState<MandiDetailItem[]>([]);
+  const [mandis, setMandis] = useState<MandiDetailItem[]>(() => DEFAULT_MANDI_LIST);
   const [masterDataLoaded, setMasterDataLoaded] = useState<boolean>(false);
   const [previewPrice, setPreviewPrice] = useState<TodayPriceResponse | null>(null);
   const [spatialWhereData, setSpatialWhereData] = useState<WhereToSellSpatialResponse | null>(null);
@@ -197,12 +214,37 @@ export default function HomePage() {
       });
   }, []);
 
-  // Load only mandis that have verified data for the currently selected crop
+  // Load mandis for the currently selected crop — show cached/default list immediately (0ms)
   useEffect(() => {
     if (!crop) return;
     let cancelled = false;
-    setMandis([]);
-    setFarmerLocation("");
+
+    const cached = readCachedMandisForCrop(crop);
+    if (cached && cached.length > 0) {
+      const cachedTrained = cached.filter(
+        (m) => isTrainedMandi(m) && !m.is_quarantined && !m.all_quarantined
+      );
+      if (cachedTrained.length > 0) {
+        setMandis(cachedTrained);
+        setFarmerLocation((prev) => {
+          if (
+            prev &&
+            cachedTrained.some(
+              (m) => (m.name || m.name_en || m.mandi_id || "").toLowerCase() === prev.toLowerCase()
+            )
+          ) {
+            return prev;
+          }
+          const d =
+            cachedTrained.find((m) => m.tier === "Tier A") ||
+            cachedTrained.find((m) => m.tier === "Tier B") ||
+            cachedTrained[0];
+          return d.name || d.name_en || d.mandi_id || "";
+        });
+      }
+    } else {
+      setMandis((prev) => (prev.length > 0 ? prev : DEFAULT_MANDI_LIST));
+    }
 
     const loadMandisForCrop = async (attempt: number) => {
       try {
@@ -211,23 +253,31 @@ export default function HomePage() {
         const trainedMandis = mandisRes.filter(
           (m) => isTrainedMandi(m) && !m.is_quarantined && !m.all_quarantined
         );
-        setMandis(trainedMandis);
         if (trainedMandis.length > 0) {
-          const defaultMandi =
-            trainedMandis.find((m) => m.tier === "Tier A") ||
-            trainedMandis.find((m) => m.tier === "Tier B") ||
-            trainedMandis[0];
-          setFarmerLocation(defaultMandi.name || defaultMandi.name_en || defaultMandi.mandi_id || "");
-        } else {
-          setFarmerLocation("");
+          setMandis(trainedMandis);
+          setFarmerLocation((prev) => {
+            if (
+              prev &&
+              trainedMandis.some(
+                (m) => (m.name || m.name_en || m.mandi_id || "").toLowerCase() === prev.toLowerCase()
+              )
+            ) {
+              return prev;
+            }
+            const defaultMandi =
+              trainedMandis.find((m) => m.tier === "Tier A") ||
+              trainedMandis.find((m) => m.tier === "Tier B") ||
+              trainedMandis[0];
+            return defaultMandi.name || defaultMandi.name_en || defaultMandi.mandi_id || "";
+          });
         }
         setMasterDataLoaded(true);
       } catch (err) {
         if (cancelled) return;
-        if (attempt < 3) {
+        if (attempt < 2) {
           setTimeout(() => {
             if (!cancelled) loadMandisForCrop(attempt + 1);
-          }, 2000);
+          }, 1500);
         } else {
           console.warn("Failed to load mandis for crop:", crop, err);
         }

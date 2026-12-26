@@ -19,7 +19,7 @@ import {
   Calendar,
 } from "lucide-react";
 import { Language, CropAreaOverviewResponse } from "../types/api";
-import { getAreaOverview } from "../lib/api";
+import { getAreaOverview, readCachedAreaOverview } from "../lib/api";
 import {
   fetchPostOfficesByName,
   fetchVillagesByPincode,
@@ -110,20 +110,27 @@ export const CropAreaOverview: React.FC<CropAreaOverviewProps> = ({
   const [hoveredCrop, setHoveredCrop] = useState<string | null>(null);
   const [isSpeaking, setIsSpeaking] = useState<boolean>(false);
 
-  // Fetch overview whenever filters change or user clicks Refresh (with automatic retries for cold starts)
+  // Fetch overview whenever filters change or user clicks Refresh — show cached data immediately (0ms)
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
+    const cached = readCachedAreaOverview({ district, taluk, village, season, year });
+    if (cached) {
+      setData(cached);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     setErrorMsg(null);
 
     const fetchWithRetry = async () => {
       let lastErr: any;
-      for (let attempt = 0; attempt < 3; attempt++) {
+      for (let attempt = 0; attempt < 2; attempt++) {
         try {
           const res = await getAreaOverview({ district, taluk, village, season, year });
           if (!cancelled) {
             setData(res);
             setLoading(false);
+            setErrorMsg(null);
           }
           return;
         } catch (err: any) {
@@ -131,26 +138,28 @@ export const CropAreaOverview: React.FC<CropAreaOverviewProps> = ({
           const isNetworkErr =
             err instanceof TypeError ||
             String(err?.message || "").toLowerCase().includes("failed to fetch");
-          if (isNetworkErr && attempt < 2 && !cancelled) {
-            await new Promise((r) => setTimeout(r, 2500));
+          if (isNetworkErr && attempt < 1 && !cancelled) {
+            await new Promise((r) => setTimeout(r, 1200));
             continue;
           }
           break;
         }
       }
       if (!cancelled) {
-        const msg = String(lastErr?.message || "");
-        const isNetwork =
-          lastErr instanceof TypeError || msg.toLowerCase().includes("failed to fetch");
-        setErrorMsg(
-          isNetwork
-            ? language === "kn"
-              ? "ಸರ್ವರ್ ಸಂಪರ್ಕಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಕೆಲವು ಕ್ಷಣಗಳ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."
-              : language === "hi"
-              ? "सर्वर से कनेक्ट नहीं हो सका। कृपया कुछ सेकंड बाद पुनः प्रयास करें।"
-              : "Could not reach the server. It may be waking up — please retry in a few seconds."
-            : msg || "Failed to load crop area overview"
-        );
+        if (!cached) {
+          const msg = String(lastErr?.message || "");
+          const isNetwork =
+            lastErr instanceof TypeError || msg.toLowerCase().includes("failed to fetch");
+          setErrorMsg(
+            isNetwork
+              ? language === "kn"
+                ? "ಸರ್ವರ್ ಸಂಪರ್ಕಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಕೆಲವು ಕ್ಷಣಗಳ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."
+                : language === "hi"
+                ? "सर्वर से कनेक्ट नहीं हो सका। कृपया कुछ सेकंड बाद पुनः प्रयास करें।"
+                : "Could not reach the server. It may be waking up — please retry in a few seconds."
+              : msg || "Failed to load crop area overview"
+          );
+        }
         setLoading(false);
       }
     };
@@ -159,7 +168,8 @@ export const CropAreaOverview: React.FC<CropAreaOverviewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [district, taluk, village, season, year, refreshTick, language]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [district, taluk, village, season, year, refreshTick]);
 
   // District lookup map for report counts
   const districtReportMap = useMemo(() => {
