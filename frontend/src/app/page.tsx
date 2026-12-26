@@ -145,10 +145,8 @@ export default function HomePage() {
         setLanguage(savedLang);
       }
 
-      const welcomed = localStorage.getItem("fsa_welcomed");
-      if (welcomed === "true") {
-        setHasStarted(true);
-      }
+      // Always show the Home / Welcome screen first so it never flashes and disappears after hydration.
+      // (Users click "Start Sell Advice" to enter the wizard.)
 
       const savedTextSize = localStorage.getItem("fsa_text_size") as TextSize;
       if (savedTextSize) {
@@ -701,7 +699,6 @@ export default function HomePage() {
         onLanguageChange={handleLanguageChange}
         onOpenSettings={() => setIsSettingsOpen(true)}
         health={health}
-        hideLanguageSwitcher={!hasStarted}
       />
 
       <main
@@ -1997,7 +1994,7 @@ export default function HomePage() {
       </main>
 
       {/* Persistent Bottom 4-Tab Navigation */}
-      {hasStarted && <BottomNav language={language} />}
+      <BottomNav language={language} />
 
       {/* Settings BottomSheet Modal */}
       <BottomSheet
