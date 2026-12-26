@@ -12,6 +12,7 @@ export interface HeaderProps {
   onOpenSettings?: () => void;
   health?: HealthResponse | null;
   hideLanguageSwitcher?: boolean;
+  onLogoClick?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -20,6 +21,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenSettings,
   health,
   hideLanguageSwitcher = false,
+  onLogoClick,
 }) => {
   const t = translations[language];
   const [isOnline, setIsOnline] = useState(true);
@@ -86,7 +88,13 @@ export const Header: React.FC<HeaderProps> = ({
       {/* Main Bar: Logo, Online Dot, Language Switcher, Settings */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-3">
         {/* Brand */}
-        <Link href="/" className="flex items-center gap-3 min-w-0 focus:outline-none group">
+        <Link
+          href="/"
+          onClick={() => {
+            if (onLogoClick) onLogoClick();
+          }}
+          className="flex items-center gap-3 min-w-0 focus:outline-none group"
+        >
           <div className="w-11 h-11 rounded-2xl bg-primary border border-primary/20 flex items-center justify-center shadow-touch p-1.5 shrink-0 overflow-hidden transition-transform duration-fast group-hover:scale-[1.03]">
             <img
               src="/logo-mark.webp"

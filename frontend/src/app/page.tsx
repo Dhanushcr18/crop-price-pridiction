@@ -699,6 +699,15 @@ export default function HomePage() {
         onLanguageChange={handleLanguageChange}
         onOpenSettings={() => setIsSettingsOpen(true)}
         health={health}
+        onLogoClick={() => {
+          setHasStarted(false);
+          setActiveMode("advisor");
+          setHasResults(false);
+          setCurrentStep(1);
+          if (typeof window !== "undefined") {
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }
+        }}
       />
 
       <main
