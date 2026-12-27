@@ -2,10 +2,12 @@
 
 import asyncio
 import os
+import re
 import sys
 import time
 import uuid
 import logging
+from collections import OrderedDict
 from contextlib import asynccontextmanager
 from typing import Any, Dict, List, Optional
 
@@ -842,6 +844,86 @@ def post_auth_logout(
     logout_farmer(token)
     response.delete_cookie(key=SESSION_COOKIE_NAME, path="/")
     return {"status": "logged_out"}
+
+
+# ---- Neural Text-to-Speech (Kannada / Hindi / English) ----
+_TTS_VOICE_MAP = {
+    "kn": ("kn-IN-SapnaNeural", "-8%"),
+    "hi": ("hi-IN-SwaraNeural", "-5%"),
+    "en": ("en-IN-NeerjaNeural", "-5%"),
+}
+_TTS_CACHE: "OrderedDict[tuple, bytes]" = OrderedDict()
+_TTS_CACHE_MAX_ITEMS = 128
+
+
+def _clean_tts_text(text: str, lang: str) -> str:
+    s = (text or "").strip()
+    if lang == "kn":
+        s = s.replace("₹", " ರೂಪಾಯಿ ")
+        s = re.sub(r"\bquintals?\b", "ಕ್ವಿಂಟಾಲ್", s, flags=re.IGNORECASE)
+        s = re.sub(r"\bacres?\b", "ಎಕರೆ", s, flags=re.IGNORECASE)
+        s = re.sub(r"\bmodal\s+price\b", "ಮಾದರಿ ಬೆಲೆ", s, flags=re.IGNORECASE)
+    elif lang == "hi":
+        s = s.replace("₹", " रुपये ")
+        s = re.sub(r"\bquintals?\b", "क्विंटल", s, flags=re.IGNORECASE)
+        s = re.sub(r"\bacres?\b", "एकड़", s, flags=re.IGNORECASE)
+    else:
+        s = s.replace("₹", " rupees ")
+    s = s.replace("•", ", ").replace("|", ", ").replace("*", "").replace("#", "")
+    s = re.sub(r"\s+", " ", s).strip()
+    return s[:1000]
+
+
+@app.get("/api/tts", tags=["Voice"])
+async def get_tts_audio(
+    text: str = Query(..., min_length=1, max_length=1200, description="Text to synthesize"),
+    lang: str = Query("kn", description="Language code: kn, hi, or en"),
+):
+    """Synthesize natural neural speech (MP3) for Kannada, Hindi, or English."""
+    lang_code = lang.lower().strip()
+    if lang_code not in _TTS_VOICE_MAP:
+        lang_code = "en"
+
+    cleaned = _clean_tts_text(text, lang_code)
+    if not cleaned:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Text is empty.")
+
+    voice, rate = _TTS_VOICE_MAP[lang_code]
+    cache_key = (lang_code, voice, rate, cleaned)
+    cached = _TTS_CACHE.get(cache_key)
+    if cached is not None:
+        _TTS_CACHE.move_to_end(cache_key)
+        return Response(
+            content=cached,
+            media_type="audio/mpeg",
+            headers={"Cache-Control": "public, max-age=86400"},
+        )
+
+    try:
+        import edge_tts
+
+        communicate = edge_tts.Communicate(cleaned, voice, rate=rate)
+        audio_bytes = bytearray()
+        async for chunk in communicate.stream():
+            if chunk.get("type") == "audio":
+                audio_bytes.extend(chunk["data"])
+        if not audio_bytes:
+            raise RuntimeError("Empty audio stream from TTS provider")
+        data = bytes(audio_bytes)
+        _TTS_CACHE[cache_key] = data
+        if len(_TTS_CACHE) > _TTS_CACHE_MAX_ITEMS:
+            _TTS_CACHE.popitem(last=False)
+        return Response(
+            content=data,
+            media_type="audio/mpeg",
+            headers={"Cache-Control": "public, max-age=86400"},
+        )
+    except Exception as exc:
+        logger.warning(f"Neural TTS failed for lang={lang_code}: {exc}")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Neural TTS is temporarily unavailable.",
+        )
 
 
 if __name__ == "__main__":

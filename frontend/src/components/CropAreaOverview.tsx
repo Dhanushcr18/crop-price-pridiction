@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { Language, CropAreaOverviewResponse } from "../types/api";
 import { getAreaOverview, readCachedAreaOverview } from "../lib/api";
+import { speakText, stopSpeech } from "../lib/tts";
 import {
   fetchPostOfficesByName,
   fetchVillagesByPincode,
@@ -400,36 +401,39 @@ export const CropAreaOverview: React.FC<CropAreaOverviewProps> = ({
     return parts.join(" • ");
   }, [district, taluk, village, language]);
 
+  useEffect(() => {
+    return () => stopSpeech();
+  }, []);
+
   const handleReadAloud = () => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
     if (isSpeaking) {
-      window.speechSynthesis.cancel();
+      stopSpeech();
       setIsSpeaking(false);
       return;
     }
-    window.speechSynthesis.cancel();
+    const spokenLocation = locationDisplay.replace(/\s*•\s*/g, ", ");
     const totalAcres = data?.total_acres ?? 0;
     const uniqueCrops = data?.unique_crops ?? 0;
     const topCrop = data?.top_crop ? getCropLabel(data.top_crop) : "";
     const text =
       language === "kn"
-        ? `${locationDisplay} ನಲ್ಲಿ ಒಟ್ಟು ${uniqueCrops} ಬೆಳೆಗಳ ${totalAcres} ಎಕರೆ ವರದಿಯಾಗಿದೆ.${
+        ? `${spokenLocation} ನಲ್ಲಿ ಒಟ್ಟು ${uniqueCrops} ಬೆಳೆಗಳ ${totalAcres} ಎಕರೆ ವರದಿಯಾಗಿದೆ.${
             topCrop ? ` ಪ್ರಮುಖ ಬೆಳೆ ${topCrop}.` : ""
           }`
         : language === "hi"
-        ? `${locationDisplay} में कुल ${uniqueCrops} फसलों का ${totalAcres} एकड़ दर्ज हुआ है।${
+        ? `${spokenLocation} में कुल ${uniqueCrops} फसलों का ${totalAcres} एकड़ दर्ज हुआ है।${
             topCrop ? ` प्रमुख फसल ${topCrop} है।` : ""
           }`
-        : `In ${locationDisplay}, ${totalAcres} total acres across ${uniqueCrops} crops have been reported.${
+        : `In ${spokenLocation}, ${totalAcres} total acres across ${uniqueCrops} crops have been reported.${
             topCrop ? ` The leading crop is ${topCrop}.` : ""
           }`;
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = language === "kn" ? "kn-IN" : language === "hi" ? "hi-IN" : "en-IN";
-    utterance.rate = 0.92;
-    utterance.onend = () => setIsSpeaking(false);
-    utterance.onerror = () => setIsSpeaking(false);
-    setIsSpeaking(true);
-    window.speechSynthesis.speak(utterance);
+    void speakText({
+      text,
+      language,
+      onStart: () => setIsSpeaking(true),
+      onEnd: () => setIsSpeaking(false),
+      onError: () => setIsSpeaking(false),
+    });
   };
 
   // Build SVG Donut chart segments

@@ -16,6 +16,7 @@ import { BottomSheet } from "../components/ui/BottomSheet";
 import { Toast } from "../components/ui/Toast";
 import { Skeleton } from "../components/ui/Skeleton";
 import { ReadAloudButton } from "../components/ui/ReadAloudButton";
+import { speakText } from "../lib/tts";
 import { ShareButton } from "../components/ui/ShareButton";
 import { CropAreaView } from "../components/CropAreaView";
 import { CropAreaOverview } from "../components/CropAreaOverview";
@@ -670,23 +671,25 @@ export default function HomePage() {
   };
 
   const handleVoiceGuidancePreview = () => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-      showToast("Speech synthesis not supported on this browser.");
-      return;
-    }
-    window.speechSynthesis.cancel();
     const modalP = previewPrice?.headline_price?.modal_price || 0;
     const unitP = previewPrice?.headline_price?.unit || "quintal";
+    const unitLocalized =
+      language === "kn"
+        ? unitP.toLowerCase().includes("quint")
+          ? "ಕ್ವಿಂಟಾಲ್"
+          : unitP
+        : language === "hi"
+        ? unitP.toLowerCase().includes("quint")
+          ? "क्विंटल"
+          : unitP
+        : unitP;
     const text =
       language === "kn"
-        ? `${farmerLocation} ಮಾರುಕಟ್ಟೆಯಲ್ಲಿ ${crop} ಇಂದಿನ ಮಾದರಿ ಬೆಲೆ ${unitP}ಗೆ ₹${modalP}.`
+        ? `${farmerLocation} ಮಾರುಕಟ್ಟೆಯಲ್ಲಿ ${crop} ಇಂದಿನ ಮಾದರಿ ಬೆಲೆ ಪ್ರತಿ ${unitLocalized}ಗೆ ₹${modalP}.`
         : language === "hi"
-        ? `${farmerLocation} मंडी में ${crop} का आज का मॉडल भाव ₹${modalP} प्रति ${unitP} है।`
+        ? `${farmerLocation} मंडी में ${crop} का आज का मॉडल भाव ₹${modalP} प्रति ${unitLocalized} है।`
         : `At ${farmerLocation} APMC, the modal price for ${crop} is ₹${modalP} per ${unitP}.`;
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = language === "kn" ? "kn-IN" : language === "hi" ? "hi-IN" : "en-IN";
-    utterance.rate = 0.9;
-    window.speechSynthesis.speak(utterance);
+    void speakText({ text, language });
     showToast(t.playAudio);
   };
 

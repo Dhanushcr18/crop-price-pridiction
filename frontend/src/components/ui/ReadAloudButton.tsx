@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Language } from "../../types/api";
+import { speakText, stopSpeech } from "../../lib/tts";
 
 export interface ReadAloudButtonProps {
   text: string;
@@ -20,37 +21,24 @@ export const ReadAloudButton: React.FC<ReadAloudButtonProps> = ({
 
   useEffect(() => {
     return () => {
-      if (typeof window !== "undefined" && "speechSynthesis" in window) {
-        window.speechSynthesis.cancel();
-      }
+      stopSpeech();
     };
   }, []);
 
   const handleToggle = () => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-      alert("Voice speech is not supported in this browser.");
-      return;
-    }
-
     if (isPlaying) {
-      window.speechSynthesis.cancel();
+      stopSpeech();
       setIsPlaying(false);
       return;
     }
 
-    window.speechSynthesis.cancel();
-    const cleanText = text.replace(/₹/g, " ರೂಪಾಯಿ ").replace(/\*/g, "");
-    const utterance = new SpeechSynthesisUtterance(cleanText);
-
-    utterance.lang =
-      language === "kn" ? "kn-IN" : language === "hi" ? "hi-IN" : "en-IN";
-    utterance.rate = 0.95; // slightly slower for rural legibility
-
-    utterance.onend = () => setIsPlaying(false);
-    utterance.onerror = () => setIsPlaying(false);
-
-    setIsPlaying(true);
-    window.speechSynthesis.speak(utterance);
+    void speakText({
+      text,
+      language,
+      onStart: () => setIsPlaying(true),
+      onEnd: () => setIsPlaying(false),
+      onError: () => setIsPlaying(false),
+    });
   };
 
   return (

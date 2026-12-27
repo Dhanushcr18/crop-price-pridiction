@@ -33,6 +33,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { getCropIconComponent, OnionIcon } from "./ui/Icons";
+import { speakText, stopSpeech } from "../lib/tts";
 import { CropAreaOverview } from "./CropAreaOverview";
 import {
   Language,
@@ -671,24 +672,23 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
     );
   }, [myReports, selectedCrop, district, taluk, village, season, year]);
 
+  useEffect(() => {
+    return () => stopSpeech();
+  }, []);
+
   const handleReadAloud = (textToRead: string) => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-      showToast("Audio synthesis not available on this device");
-      return;
-    }
     if (isSpeaking) {
-      window.speechSynthesis.cancel();
+      stopSpeech();
       setIsSpeaking(false);
       return;
     }
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(textToRead);
-    utterance.lang = language === "kn" ? "kn-IN" : language === "hi" ? "hi-IN" : "en-IN";
-    utterance.rate = 0.9;
-    utterance.onend = () => setIsSpeaking(false);
-    utterance.onerror = () => setIsSpeaking(false);
-    setIsSpeaking(true);
-    window.speechSynthesis.speak(utterance);
+    void speakText({
+      text: textToRead,
+      language,
+      onStart: () => setIsSpeaking(true),
+      onEnd: () => setIsSpeaking(false),
+      onError: () => setIsSpeaking(false),
+    });
   };
 
   const handleWhatsAppShare = () => {
@@ -1909,9 +1909,17 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
                     type="button"
                     onClick={() =>
                       handleReadAloud(
-                        `${getCropLabel(selectedCropObj)}, ${placeLabel}. ${acres} acres. ${
-                          priceOutlook?.supply_summary_sentence || ""
-                        }`
+                        language === "kn"
+                          ? `${getCropLabel(selectedCropObj)}, ${placeLabel}. ${acres} ಎಕರೆ. ${
+                              priceOutlook?.supply_summary_sentence || ""
+                            }`
+                          : language === "hi"
+                          ? `${getCropLabel(selectedCropObj)}, ${placeLabel}। ${acres} एकड़। ${
+                              priceOutlook?.supply_summary_sentence || ""
+                            }`
+                          : `${getCropLabel(selectedCropObj)}, ${placeLabel}. ${acres} acres. ${
+                              priceOutlook?.supply_summary_sentence || ""
+                            }`
                       )
                     }
                     className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-xs sm:text-sm transition-colors"
