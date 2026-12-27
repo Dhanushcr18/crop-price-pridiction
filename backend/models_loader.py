@@ -29,6 +29,7 @@ from src.decision.where_to_sell import (
 from src.decision.when_to_sell import simulate_hold_vs_sell
 from src.agent.advisor import tool_find_storage
 from src.data.area_repository import AreaRepository
+from backend.crop_i18n import get_extra_crop_i18n
 
 logger = logging.getLogger("farmer_advisor.backend")
 
@@ -362,12 +363,14 @@ class AdvisorService:
             )
             for crop_l, row in hist_stats.iterrows():
                 if crop_l in available_crops and crop_l not in known_names:
+                    raw_name_en = str(row["name_en"])
+                    i18n_meta = get_extra_crop_i18n(raw_name_en)
                     filtered.append({
                         "crop_id": re.sub(r"[^a-z0-9]+", "_", crop_l).strip("_"),
-                        "name_en": str(row["name_en"]),
-                        "name_kn": str(row["name_en"]),
-                        "name_hi": str(row["name_en"]),
-                        "category": "Agricultural Commodity",
+                        "name_en": raw_name_en,
+                        "name_kn": i18n_meta["name_kn"] if i18n_meta else raw_name_en,
+                        "name_hi": i18n_meta["name_hi"] if i18n_meta else raw_name_en,
+                        "category": i18n_meta["category"] if i18n_meta else "other",
                         "unit": "Quintal",
                         "perishability_class": "Medium",
                         "variety_count": 1,
@@ -376,7 +379,7 @@ class AdvisorService:
                         "total_records": int(row["total_rec"]),
                     })
 
-        filtered.sort(key=lambda r: -int(r.get("reporting_mandis_count", 0)))
+        filtered.sort(key=lambda r: (-int(r.get("reporting_mandis_count", 0)), str(r.get("name_en", "")).lower()))
         return filtered
 
     def get_districts(self) -> List[Dict[str, Any]]:
