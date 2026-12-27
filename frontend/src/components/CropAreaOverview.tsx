@@ -122,9 +122,22 @@ export const CropAreaOverview: React.FC<CropAreaOverviewProps> = ({
     }
     setErrorMsg(null);
 
+    const isTransientError = (err: any): boolean => {
+      const msg = String(err?.message || "").toLowerCase();
+      return (
+        err instanceof TypeError ||
+        err?.name === "AbortError" ||
+        err?.name === "TimeoutError" ||
+        msg.includes("failed to fetch") ||
+        msg.includes("aborted") ||
+        msg.includes("timed out") ||
+        msg.includes("timeout")
+      );
+    };
+
     const fetchWithRetry = async () => {
       let lastErr: any;
-      for (let attempt = 0; attempt < 2; attempt++) {
+      for (let attempt = 0; attempt < 3; attempt++) {
         try {
           const res = await getAreaOverview({ district, taluk, village, season, year });
           if (!cancelled) {
@@ -135,11 +148,8 @@ export const CropAreaOverview: React.FC<CropAreaOverviewProps> = ({
           return;
         } catch (err: any) {
           lastErr = err;
-          const isNetworkErr =
-            err instanceof TypeError ||
-            String(err?.message || "").toLowerCase().includes("failed to fetch");
-          if (isNetworkErr && attempt < 1 && !cancelled) {
-            await new Promise((r) => setTimeout(r, 1200));
+          if (isTransientError(err) && attempt < 2 && !cancelled) {
+            await new Promise((r) => setTimeout(r, 2000));
             continue;
           }
           break;
@@ -148,8 +158,7 @@ export const CropAreaOverview: React.FC<CropAreaOverviewProps> = ({
       if (!cancelled) {
         if (!cached) {
           const msg = String(lastErr?.message || "");
-          const isNetwork =
-            lastErr instanceof TypeError || msg.toLowerCase().includes("failed to fetch");
+          const isNetwork = isTransientError(lastErr);
           setErrorMsg(
             isNetwork
               ? language === "kn"

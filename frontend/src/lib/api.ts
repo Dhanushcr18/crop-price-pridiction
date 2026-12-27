@@ -23,7 +23,8 @@ import {
 } from "../types/api";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
-const DEFAULT_API_TIMEOUT_MS = 12000;
+const DEFAULT_API_TIMEOUT_MS = 20000;
+const AREA_OVERVIEW_TIMEOUT_MS = 45000;
 
 export function readCachedValue<T>(cacheKey: string): T | null {
   if (typeof window === "undefined") return null;
@@ -77,13 +78,27 @@ async function fetchWithTimeout(
   options?: RequestInit,
   timeoutMs: number = DEFAULT_API_TIMEOUT_MS
 ): Promise<Response> {
+  if (options?.signal) {
+    return fetch(url, options);
+  }
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
   try {
     return await fetch(url, {
       ...options,
-      signal: options?.signal ?? controller.signal,
+      signal: controller.signal,
     });
+  } catch (err: any) {
+    if (timedOut || err?.name === "AbortError") {
+      const timeoutErr = new Error("Request timed out");
+      timeoutErr.name = "TimeoutError";
+      throw timeoutErr;
+    }
+    throw err;
   } finally {
     clearTimeout(timer);
   }
@@ -359,9 +374,11 @@ export async function getAreaOverview(params?: {
   searchParams.set("_t", String(Date.now()));
   const qs = searchParams.toString();
   try {
-    const res = await fetchWithTimeout(`${API_BASE}/api/area-overview?${qs}`, {
-      cache: "no-store",
-    });
+    const res = await fetchWithTimeout(
+      `${API_BASE}/api/area-overview?${qs}`,
+      { cache: "no-store" },
+      AREA_OVERVIEW_TIMEOUT_MS
+    );
     if (!res.ok) {
       throw new Error(`API error: ${res.status} ${res.statusText}`);
     }
