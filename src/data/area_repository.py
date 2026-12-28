@@ -474,42 +474,56 @@ class AreaRepository:
         taluk: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Fetch anonymized farmer submissions and statistics for FPO officer review."""
+        where_clauses: List[str] = []
+        filter_params: List[Any] = []
+
+        if district and district.strip() and district.strip().lower() not in ("all", "all districts"):
+            where_clauses.append("LOWER(district) = LOWER(?)")
+            filter_params.append(district.strip())
+        if crop and crop.strip() and crop.strip().lower() not in ("all", "all crops"):
+            where_clauses.append("LOWER(crop) = LOWER(?)")
+            filter_params.append(crop.strip())
+        if taluk and taluk.strip() and taluk.strip().lower() not in ("all", "all taluks"):
+            where_clauses.append("LOWER(taluk) = LOWER(?)")
+            filter_params.append(taluk.strip())
+
+        where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
+        valid_where_sql = (
+            f"WHERE {' AND '.join(where_clauses + ['is_anomaly = 0'])}"
+            if where_clauses
+            else "WHERE is_anomaly = 0"
+        )
+        anomaly_where_sql = (
+            f"WHERE {' AND '.join(where_clauses + ['is_anomaly = 1'])}"
+            if where_clauses
+            else "WHERE is_anomaly = 1"
+        )
+
         conn = self._connect()
         try:
             cursor = conn.cursor()
-            self._exec(cursor, """
+            self._exec(cursor, f"""
                 SELECT COUNT(*), COALESCE(SUM(acres), 0.0)
                 FROM farmer_area_reports
-                WHERE is_anomaly = 0
-            """)
+                {valid_where_sql}
+            """, tuple(filter_params))
             valid_count, valid_acres = cursor.fetchone()
 
-            self._exec(cursor, """
+            self._exec(cursor, f"""
                 SELECT COUNT(*)
                 FROM farmer_area_reports
-                WHERE is_anomaly = 1
-            """)
+                {anomaly_where_sql}
+            """, tuple(filter_params))
             anomaly_count = cursor.fetchone()[0]
 
-            where_clauses = []
-            params: List[Any] = []
-            if crop and crop.strip() and crop.strip().lower() != "all":
-                where_clauses.append("LOWER(crop) = LOWER(?)")
-                params.append(crop.strip())
-            if taluk and taluk.strip():
-                where_clauses.append("LOWER(taluk) = LOWER(?)")
-                params.append(taluk.strip())
-
-            where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
-            params.append(limit)
-
+            row_params = list(filter_params) + [limit]
             self._exec(cursor, f"""
                 SELECT device_id_hash, acres, crop, district, taluk, village, season, year, is_anomaly, anomaly_reason, created_at
                 FROM farmer_area_reports
                 {where_sql}
                 ORDER BY created_at DESC
                 LIMIT ?
-            """, tuple(params))
+            """, tuple(row_params))
             rows = cursor.fetchall()
         finally:
             conn.close()

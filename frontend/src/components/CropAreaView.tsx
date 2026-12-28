@@ -178,6 +178,9 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
   const [areaSummary, setAreaSummary] = useState<AreaSummaryResponse | null>(null);
   const [priceOutlook, setPriceOutlook] = useState<SupplyPriceOutlookResponse | null>(null);
   const [officerData, setOfficerData] = useState<OfficerReviewResponse | null>(null);
+  const [officerLoading, setOfficerLoading] = useState<boolean>(false);
+  const [officerError, setOfficerError] = useState<string | null>(null);
+  const [officerScope, setOfficerScope] = useState<"all" | "selection">("all");
 
   // Only crops with verified price data available in Karnataka
   const [availableCrops, setAvailableCrops] = useState<MasterCrop[]>(ALL_CROPS);
@@ -481,8 +484,15 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
 
   useEffect(() => {
     loadAreaAndOutlook(district, season, year, selectedCrop, taluk, village, false);
-    loadOfficerData(district, selectedCrop, taluk);
   }, [district, season, year, selectedCrop, taluk]);
+
+  useEffect(() => {
+    if (officerScope === "all") {
+      loadOfficerData("all", "all", "");
+    } else {
+      loadOfficerData(district, selectedCrop, taluk);
+    }
+  }, [officerScope, district, selectedCrop, taluk, activeScreen]);
 
   const loadAreaAndOutlook = async (
     dist: string,
@@ -515,11 +525,16 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
   };
 
   const loadOfficerData = async (dist: string, crp?: string, tlk?: string) => {
+    setOfficerLoading(true);
+    setOfficerError(null);
     try {
-      const data = await getOfficerReview(dist, 20, crp, tlk);
+      const data = await getOfficerReview(dist, 50, crp, tlk);
       setOfficerData(data);
-    } catch (e) {
+    } catch (e: any) {
       console.warn("Officer data fetch notice:", e);
+      setOfficerError(e?.message || "Failed to load officer review submissions.");
+    } finally {
+      setOfficerLoading(false);
     }
   };
 
@@ -594,7 +609,9 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
       }
 
       await loadAreaAndOutlook(district, season, year, selectedCrop, taluk, village, true);
-      await loadOfficerData(district, selectedCrop, taluk);
+      await (officerScope === "all"
+        ? loadOfficerData("all", "all", "")
+        : loadOfficerData(district, selectedCrop, taluk));
       await loadMyReports();
       showToast(
         language === "kn"
@@ -636,7 +653,9 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
       await deleteAreaReport(reportId, devId);
       await loadMyReports();
       await loadAreaAndOutlook(district, season, year, selectedCrop, taluk, village, false);
-      await loadOfficerData(district, selectedCrop, taluk);
+      await (officerScope === "all"
+        ? loadOfficerData("all", "all", "")
+        : loadOfficerData(district, selectedCrop, taluk));
       showToast(
         language === "kn"
           ? "ನಿಮ್ಮ ವರದಿಯನ್ನು ಅಳಿಸಲಾಗಿದೆ."
@@ -2299,18 +2318,101 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
                     {t.fpoOfficerTitle}
                   </h2>
                   <p className="text-xs text-stone-500 mt-1">
-                    {t.fpoOfficerSubtitle} ({selectedCrop} • {district})
+                    {t.fpoOfficerSubtitle} (
+                    {officerScope === "all"
+                      ? language === "kn"
+                        ? "ಎಲ್ಲಾ ಬೆಳೆಗಳು • ಎಲ್ಲಾ ಜಿಲ್ಲೆಗಳು"
+                        : language === "hi"
+                        ? "सभी फसलें • सभी जिले"
+                        : "All Crops • All Districts"
+                      : `${selectedCrop} • ${district}`}
+                    )
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleExportCsv}
-                  className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 font-bold text-xs"
-                >
-                  <Download className="w-4 h-4" />
-                  <span>{t.exportCsvBtn}</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="inline-flex rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-fsa-surfaceDark p-1">
+                    <button
+                      type="button"
+                      onClick={() => setOfficerScope("all")}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+                        officerScope === "all"
+                          ? "bg-fsa-green text-white"
+                          : "text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800"
+                      }`}
+                    >
+                      {language === "kn"
+                        ? "ಎಲ್ಲಾ ವರದಿಗಳು"
+                        : language === "hi"
+                        ? "सभी रिपोर्ट"
+                        : "All Submissions"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setOfficerScope("selection")}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+                        officerScope === "selection"
+                          ? "bg-fsa-green text-white"
+                          : "text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800"
+                      }`}
+                    >
+                      {selectedCrop} • {district}
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={officerLoading}
+                    onClick={() =>
+                      officerScope === "all"
+                        ? loadOfficerData("all", "all", "")
+                        : loadOfficerData(district, selectedCrop, taluk)
+                    }
+                    className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-fsa-surfaceDark text-stone-700 dark:text-stone-200 font-bold text-xs hover:bg-stone-50 disabled:opacity-60"
+                  >
+                    <span>
+                      {officerLoading
+                        ? language === "kn"
+                          ? "ಲೋಡ್ ಆಗುತ್ತಿದೆ..."
+                          : language === "hi"
+                          ? "लोड हो रहा है..."
+                          : "Loading..."
+                        : language === "kn"
+                        ? "ರಿಫ್ರೆಶ್"
+                        : language === "hi"
+                        ? "रिफ्रेश"
+                        : "Refresh"}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleExportCsv}
+                    disabled={!officerData?.submissions?.length}
+                    className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 font-bold text-xs disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>{t.exportCsvBtn}</span>
+                  </button>
+                </div>
               </div>
+
+              {officerError && (
+                <div className="p-4 rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-red-800 dark:text-red-300">
+                    <AlertTriangle className="w-4 h-4 shrink-0" />
+                    <span>{officerError}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      officerScope === "all"
+                        ? loadOfficerData("all", "all", "")
+                        : loadOfficerData(district, selectedCrop, taluk)
+                    }
+                    className="px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-bold hover:bg-red-700 self-start sm:self-auto"
+                  >
+                    Retry
+                  </button>
+                </div>
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="p-4 rounded-2xl bg-white dark:bg-fsa-surfaceDark border border-stone-200 dark:border-stone-800">
@@ -2318,13 +2420,17 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
                     {t.totalValidSubmissions}
                   </span>
                   <p className="text-2xl font-black text-stone-900 dark:text-white mt-1">
-                    {officerData?.total_valid_submissions ?? 0}
+                    {officerLoading && !officerData
+                      ? "..."
+                      : officerData?.total_valid_submissions ?? 0}
                   </p>
                 </div>
                 <div className="p-4 rounded-2xl bg-white dark:bg-fsa-surfaceDark border border-stone-200 dark:border-stone-800">
                   <span className="text-xs font-bold text-stone-500">Reported Acreage</span>
                   <p className="text-2xl font-black text-amber-700 dark:text-amber-400 mt-1">
-                    {officerData?.total_reported_acres?.toLocaleString("en-IN") ?? 0} ac
+                    {officerLoading && !officerData
+                      ? "..."
+                      : `${officerData?.total_reported_acres?.toLocaleString("en-IN") ?? 0} ac`}
                   </p>
                 </div>
                 <div className="p-4 rounded-2xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900">
@@ -2332,7 +2438,9 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
                     {t.flaggedAnomalies}
                   </span>
                   <p className="text-2xl font-black text-red-700 dark:text-red-400 mt-1">
-                    {officerData?.flagged_anomalies ?? 0}
+                    {officerLoading && !officerData
+                      ? "..."
+                      : officerData?.flagged_anomalies ?? 0}
                   </p>
                 </div>
               </div>
@@ -2351,26 +2459,69 @@ export const CropAreaView: React.FC<CropAreaViewProps> = ({
                     </tr>
                   </thead>
                   <tbody>
-                    {(officerData?.submissions || []).map((s, idx) => (
-                      <tr
-                        key={idx}
-                        className="border-b border-stone-100 dark:border-stone-800"
-                      >
-                        <td className="py-2.5 px-3 font-bold">{s.crop || "Onion"}</td>
-                        <td className="py-2.5 px-3">{s.district}</td>
-                        <td className="py-2.5 px-3">{s.taluk || "—"}</td>
-                        <td className="py-2.5 px-3">{s.village || "—"}</td>
-                        <td className="py-2.5 px-3 font-bold">{s.acres} ac</td>
-                        <td className="py-2.5 px-3">{s.season}</td>
-                        <td className="py-2.5 px-3">
-                          {s.is_anomaly ? (
-                            <span className="text-red-600 font-bold">Flagged</span>
-                          ) : (
-                            <span className="text-emerald-600 font-bold">Valid</span>
+                    {officerLoading && !(officerData?.submissions?.length) ? (
+                      <tr>
+                        <td colSpan={7} className="py-10 text-center text-stone-500 font-medium">
+                          {language === "kn"
+                            ? "ವರದಿಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ..."
+                            : language === "hi"
+                            ? "रिपोर्ट लोड की जा रही हैं..."
+                            : "Loading submissions..."}
+                        </td>
+                      </tr>
+                    ) : !(officerData?.submissions?.length) ? (
+                      <tr>
+                        <td colSpan={7} className="py-10 text-center space-y-2">
+                          <p className="text-sm font-bold text-stone-700 dark:text-stone-300">
+                            {officerScope === "selection"
+                              ? `No submissions found for ${selectedCrop} in ${district}.`
+                              : "No farmer acreage submissions recorded yet."}
+                          </p>
+                          <p className="text-xs text-stone-500">
+                            {officerScope === "selection"
+                              ? "Switch to All Submissions to review reports from other crops and districts."
+                              : "Once farmers submit acreage reports in Enter Acreage, anonymized logs will appear here."}
+                          </p>
+                          {officerScope === "selection" && (
+                            <button
+                              type="button"
+                              onClick={() => setOfficerScope("all")}
+                              className="mt-2 inline-flex items-center px-3.5 py-2 rounded-xl bg-fsa-green text-white text-xs font-bold hover:bg-fsa-green/90"
+                            >
+                              Show All Submissions
+                            </button>
                           )}
                         </td>
                       </tr>
-                    ))}
+                    ) : (
+                      officerData.submissions.map((s, idx) => (
+                        <tr
+                          key={idx}
+                          className="border-b border-stone-100 dark:border-stone-800 hover:bg-stone-50/70 dark:hover:bg-stone-800/40"
+                        >
+                          <td className="py-2.5 px-3 font-bold">{s.crop || "Onion"}</td>
+                          <td className="py-2.5 px-3">{s.district}</td>
+                          <td className="py-2.5 px-3">{s.taluk || "—"}</td>
+                          <td className="py-2.5 px-3">{s.village || "—"}</td>
+                          <td className="py-2.5 px-3 font-bold">{s.acres} ac</td>
+                          <td className="py-2.5 px-3">{s.season}</td>
+                          <td className="py-2.5 px-3">
+                            {s.is_anomaly ? (
+                              <div>
+                                <span className="text-red-600 font-bold">Flagged</span>
+                                {s.anomaly_reason && (
+                                  <p className="text-[11px] text-red-500 mt-0.5">
+                                    {s.anomaly_reason}
+                                  </p>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="text-emerald-600 font-bold">Valid</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))
+                    )}
                   </tbody>
                 </table>
               </div>

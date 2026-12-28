@@ -342,17 +342,49 @@ export async function getSupplyPriceOutlook(
 }
 
 export async function getOfficerReview(
-  district: string = "Mysuru",
-  limit: number = 20,
+  district: string = "all",
+  limit: number = 50,
   crop?: string,
   taluk?: string
 ): Promise<any> {
-  const params = new URLSearchParams({ district, limit: String(limit) });
-  if (crop) params.set("crop", crop);
-  if (taluk) params.set("taluk", taluk);
-  const res = await fetch(`${API_BASE}/api/area-reports/officer-review?${params.toString()}`);
+  const params = new URLSearchParams({
+    district: district && district.trim() ? district.trim() : "all",
+    limit: String(limit),
+    _t: String(Date.now()),
+  });
+  if (crop && crop.trim()) params.set("crop", crop.trim());
+  if (taluk && taluk.trim()) params.set("taluk", taluk.trim());
+
+  const headers: Record<string, string> = {};
+  if (typeof window !== "undefined") {
+    try {
+      const token = localStorage.getItem("fsa_auth_token");
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+    } catch {
+      // ignore storage access errors
+    }
+  }
+
+  const res = await fetchWithTimeout(
+    `${API_BASE}/api/area-reports/officer-review?${params.toString()}`,
+    {
+      cache: "no-store",
+      credentials: "include",
+      headers,
+    },
+    AREA_OVERVIEW_TIMEOUT_MS
+  );
   if (!res.ok) {
-    throw new Error(`Failed to fetch officer review: ${res.statusText}`);
+    let detail = res.statusText || `HTTP ${res.status}`;
+    try {
+      const body = await res.json();
+      if (body?.detail) detail = String(body.detail);
+    } catch {
+      // ignore json parse errors
+    }
+    throw new Error(`Failed to fetch officer review: ${detail}`);
   }
   return res.json();
 }
