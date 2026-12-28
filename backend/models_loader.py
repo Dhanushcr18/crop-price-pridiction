@@ -610,8 +610,55 @@ class AdvisorService:
                         rows["grade"] = "FAQ"
                         rows["data_provenance"] = "real"
 
+        # Helper: compute Karnataka-wide latest & highest references for this crop
+        import re as _re
+        def _compute_state_refs():
+            latest_ref = None
+            highest_ref = None
+            crop_key_ref = _re.sub(r"[^a-z0-9]", "", crop_clean)
+            if self.history_df is not None and not self.history_df.empty:
+                if "_crop_key" in self.history_df.columns:
+                    c_all = self.history_df[self.history_df["_crop_key"] == crop_key_ref]
+                else:
+                    c_all = self.history_df[self.history_df["_crop_l"] == crop_clean]
+                if not c_all.empty:
+                    c_sorted = c_all.sort_values(["date", "modal_price"], ascending=[False, False])
+                    top_ref = c_sorted.iloc[0]
+                    ref_dt_str = str(top_ref["date"])[:10]
+                    latest_ref = {
+                        "mandi": str(top_ref["mandi"]),
+                        "district": str(top_ref.get("district") or ""),
+                        "date": ref_dt_str,
+                        "min_price": float(top_ref["min_price"]),
+                        "modal_price": float(top_ref["modal_price"]),
+                        "max_price": float(top_ref["max_price"]),
+                        "source": "Karnataka APMC History / Live Sync",
+                    }
+                    # Latest report per mandi, then prefer mandis active within 30 days of crop's latest date
+                    per_mandi_latest = c_sorted.drop_duplicates(subset=["_mandi_l"], keep="first").copy()
+                    try:
+                        max_dt = pd.to_datetime(ref_dt_str)
+                        recent_mask = pd.to_datetime(per_mandi_latest["date"], errors="coerce") >= (max_dt - pd.Timedelta(days=30))
+                        pool = per_mandi_latest[recent_mask] if recent_mask.any() else per_mandi_latest
+                    except Exception:
+                        pool = per_mandi_latest
+                    pool_valid = pool[pd.to_numeric(pool["modal_price"], errors="coerce") > 0]
+                    if not pool_valid.empty:
+                        high_row = pool_valid.sort_values(["modal_price", "date"], ascending=[False, False]).iloc[0]
+                        highest_ref = {
+                            "mandi": str(high_row["mandi"]),
+                            "district": str(high_row.get("district") or ""),
+                            "date": str(high_row["date"])[:10],
+                            "min_price": float(high_row["min_price"]),
+                            "modal_price": float(high_row["modal_price"]),
+                            "max_price": float(high_row["max_price"]),
+                            "source": "Karnataka APMC Highest Rate",
+                        }
+            return latest_ref, highest_ref
+
         # 3. If no row exists in real panel, return 'Not available'
         if rows.empty:
+            state_latest_ref, state_highest_ref = _compute_state_refs()
             return {
                 "status": "Not available",
                 "available": False,
@@ -622,6 +669,8 @@ class AdvisorService:
                 "all_grades": [],
                 "notice": "Not available",
                 "is_stale": True,
+                "state_latest_reference": state_latest_ref,
+                "state_highest_reference": state_highest_ref,
                 "date": None,
                 "source": None
             }
@@ -698,28 +747,8 @@ class AdvisorService:
 
         is_stale_flag = days_old > 3
 
-        # 5. State-wide latest reference when this mandi's price is stale
-        state_latest_ref = None
-        if is_stale_flag and self.history_df is not None and not self.history_df.empty:
-            crop_key_ref = _re.sub(r"[^a-z0-9]", "", crop_clean)
-            if "_crop_key" in self.history_df.columns:
-                c_all = self.history_df[self.history_df["_crop_key"] == crop_key_ref]
-            else:
-                c_all = self.history_df[self.history_df["_crop_l"] == crop_clean]
-            if not c_all.empty:
-                c_sorted = c_all.sort_values("date", ascending=False)
-                top_ref = c_sorted.iloc[0]
-                ref_dt_str = str(top_ref["date"])[:10]
-                if ref_dt_str > report_date_str:
-                    state_latest_ref = {
-                        "mandi": str(top_ref["mandi"]),
-                        "district": str(top_ref.get("district") or ""),
-                        "date": ref_dt_str,
-                        "min_price": float(top_ref["min_price"]),
-                        "modal_price": float(top_ref["modal_price"]),
-                        "max_price": float(top_ref["max_price"]),
-                        "source": "Karnataka APMC History / Live Sync",
-                    }
+        # 5. State-wide latest & highest references across Karnataka for this crop
+        state_latest_ref, state_highest_ref = _compute_state_refs()
 
         all_grades_list = []
         for _, gr in rows.iterrows():
@@ -761,6 +790,7 @@ class AdvisorService:
             "freshness_status": "stale" if is_stale_flag else "live",
             "days_old": max(0, int(days_old)),
             "state_latest_reference": state_latest_ref,
+            "state_highest_reference": state_highest_ref,
             "date": report_date_str,
             "source": str(headline_row.get("data_provenance", "KSAMB Daily Market Report")) if "Live" in str(headline_row.get("data_provenance", "")) else "KSAMB Daily Market Report"
         }

@@ -466,6 +466,15 @@ export interface TodayPriceResponse {
     max_price: number;
     source: string;
   } | null;
+  state_highest_reference?: {
+    mandi: string;
+    district: string;
+    date: string;
+    min_price: number;
+    modal_price: number;
+    max_price: number;
+    source: string;
+  } | null;
   date?: string | null;
   source?: string | null;
 }

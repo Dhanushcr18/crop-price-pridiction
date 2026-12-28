@@ -19,6 +19,11 @@ export interface MandiCardProps {
   shrinkageText: string;
   sourceAssumptionText: string;
   sourceMeasuredText: string;
+  originLabel?: string;
+  isUsingGps?: boolean;
+  locatingGps?: boolean;
+  onUseFarmerLocation?: () => void;
+  onClearFarmerLocation?: () => void;
   onSelectMandi?: (mandiName: string) => void;
 }
 
@@ -38,6 +43,11 @@ export const MandiCard: React.FC<MandiCardProps> = ({
   shrinkageText,
   sourceAssumptionText,
   sourceMeasuredText,
+  originLabel,
+  isUsingGps = false,
+  locatingGps = false,
+  onUseFarmerLocation,
+  onClearFarmerLocation,
   onSelectMandi,
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
@@ -199,8 +209,69 @@ export const MandiCard: React.FC<MandiCardProps> = ({
               </span>
             </div>
 
-            <div className="pt-1 flex items-center justify-end">
-              <SourceBadge source="assumption" label={sourceAssumptionText} />
+            <div className="pt-2 border-t border-divider/40 dark:border-divider-dark/60 flex flex-col gap-2">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                {originLabel && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-ink-muted dark:text-ink-muted-dark">
+                    <span className="material-symbols-outlined text-[14px] text-primary">
+                      {isUsingGps ? "my_location" : "location_on"}
+                    </span>
+                    <span>
+                      {language === "kn"
+                        ? `ದೂರ: ${originLabel} ಇಂದ`
+                        : language === "hi"
+                        ? `दूरी: ${originLabel} से`
+                        : `Distance from: ${originLabel}`}
+                    </span>
+                  </span>
+                )}
+                <SourceBadge source="assumption" label={sourceAssumptionText} />
+              </div>
+
+              {(onUseFarmerLocation || (isUsingGps && onClearFarmerLocation)) && (
+                <div className="flex items-center gap-2 flex-wrap">
+                  {onUseFarmerLocation && (
+                    <button
+                      type="button"
+                      onClick={onUseFarmerLocation}
+                      disabled={locatingGps}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-primary-tint dark:bg-primary/15 border border-primary/25 text-primary dark:text-primary-dark text-[11px] font-bold hover:bg-primary hover:text-white transition-colors disabled:opacity-60"
+                    >
+                      <span className={`material-symbols-outlined text-[14px] ${locatingGps ? "animate-spin" : ""}`}>
+                        {locatingGps ? "progress_activity" : "my_location"}
+                      </span>
+                      <span>
+                        {locatingGps
+                          ? language === "kn"
+                            ? "ಸ್ಥಳ ಪಡೆಯಲಾಗುತ್ತಿದೆ..."
+                            : language === "hi"
+                            ? "लोकेशन मिल रही है..."
+                            : "Getting location..."
+                          : isUsingGps
+                          ? language === "kn"
+                            ? "ಸ್ಥಳ ನವೀಕರಿಸಿ"
+                            : language === "hi"
+                            ? "लोकेशन अपडेट करें"
+                            : "Update my location"
+                          : language === "kn"
+                          ? "ನನ್ನ ಸ್ಥಳದಿಂದ ದೂರ ಲೆಕ್ಕಿಸಿ"
+                          : language === "hi"
+                          ? "मेरी लोकेशन से दूरी जोड़ें"
+                          : "Use my location"}
+                      </span>
+                    </button>
+                  )}
+                  {isUsingGps && onClearFarmerLocation && (
+                    <button
+                      type="button"
+                      onClick={onClearFarmerLocation}
+                      className="text-[11px] font-semibold text-ink-muted hover:text-ink underline"
+                    >
+                      {language === "kn" ? "ರೀಸೆಟ್" : language === "hi" ? "रीसेट" : "Reset"}
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         )}

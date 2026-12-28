@@ -504,9 +504,13 @@ export async function postWhereToSellSpatial(params: {
   quantityQuintals?: number;
   radiusKm?: number;
 }): Promise<WhereToSellSpatialResponse> {
+  const coordKey =
+    params.lat != null && params.lon != null
+      ? `${params.lat.toFixed(3)}_${params.lon.toFixed(3)}`
+      : "mandi";
   return fetchWithCache<WhereToSellSpatialResponse>(
     `${API_BASE}/api/where-to-sell`,
-    `spatial_where_${params.crop}_${params.farmerLocation}_${params.radiusKm}`,
+    `spatial_where_${params.crop}_${params.farmerLocation}_${coordKey}_${params.quantityQuintals || 30}_${params.radiusKm}`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },

@@ -131,6 +131,8 @@ export default function HomePage() {
     return initial ? (initial.name || initial.name_en || initial.crop_id || "") : "";
   });
   const [farmerLocation, setFarmerLocation] = useState<string>("");
+  const [farmerCoords, setFarmerCoords] = useState<{ lat: number; lon: number; label: string } | null>(null);
+  const [locatingGps, setLocatingGps] = useState<boolean>(false);
   const [quantity, setQuantity] = useState<number>(30);
   const [storageType, setStorageType] = useState<string>("warehouse");
   const [hasTraderDebt, setHasTraderDebt] = useState<boolean>(false);
@@ -176,6 +178,18 @@ export default function HomePage() {
       setDarkMode(savedDark);
       if (savedDark) {
         document.documentElement.classList.add("dark");
+      }
+
+      try {
+        const savedCoords = localStorage.getItem("fsa_farmer_coords");
+        if (savedCoords) {
+          const parsed = JSON.parse(savedCoords);
+          if (typeof parsed?.lat === "number" && typeof parsed?.lon === "number") {
+            setFarmerCoords(parsed);
+          }
+        }
+      } catch {
+        // ignore invalid saved coords
       }
     }
 
@@ -400,8 +414,80 @@ export default function HomePage() {
     showToast(t.startNewFarmerBtn);
   };
 
-  const fetchAdvice = async (overrideLocation?: string) => {
+  const handleUseFarmerLocation = () => {
+    if (typeof window === "undefined" || !("geolocation" in navigator)) {
+      showToast(
+        language === "kn"
+          ? "ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ GPS ಸ್ಥಳ ಬೆಂಬಲಿತವಾಗಿಲ್ಲ."
+          : language === "hi"
+          ? "इस ब्राउज़र में GPS लोकेशन उपलब्ध नहीं है।"
+          : "GPS location is not supported in this browser."
+      );
+      return;
+    }
+    setLocatingGps(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = pos.coords.latitude;
+        const lon = pos.coords.longitude;
+        const coords = {
+          lat,
+          lon,
+          label: `GPS (${lat.toFixed(2)}, ${lon.toFixed(2)})`,
+        };
+        setFarmerCoords(coords);
+        try {
+          localStorage.setItem("fsa_farmer_coords", JSON.stringify(coords));
+        } catch {
+          // ignore storage errors
+        }
+        setLocatingGps(false);
+        showToast(
+          language === "kn"
+            ? "ನಿಮ್ಮ ಸ್ಥಳದಿಂದ ದೂರ ಮತ್ತು ಸಾಗಣೆ ವೆಚ್ಚವನ್ನು ಮರುಲೆಕ್ಕಿಸಲಾಗಿದೆ!"
+            : language === "hi"
+            ? "आपकी लोकेशन से दूरी और भाड़ा अपडेट हो गया!"
+            : "Updated distance & transport assumptions from your location!"
+        );
+        void fetchAdvice(undefined, coords);
+      },
+      () => {
+        setLocatingGps(false);
+        showToast(
+          language === "kn"
+            ? "ಸ್ಥಳ ಅನುಮತಿ ನಿರಾಕರಿಸಲಾಗಿದೆ. ದಯವಿಟ್ಟು GPS ಅನುಮತಿಸಿ."
+            : language === "hi"
+            ? "लोकेशन की अनुमति नहीं मिली। कृपया GPS चालू करें।"
+            : "Location permission denied. Please allow location access."
+        );
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+    );
+  };
+
+  const handleClearFarmerLocation = () => {
+    setFarmerCoords(null);
+    try {
+      localStorage.removeItem("fsa_farmer_coords");
+    } catch {
+      // ignore storage errors
+    }
+    showToast(
+      language === "kn"
+        ? "ಆಯ್ದ ಮಂಡಿ ಸ್ಥಳಕ್ಕೆ ಮರುಹೊಂದಿಸಲಾಗಿದೆ."
+        : language === "hi"
+        ? "चयनित मंडी लोकेशन पर रीसेट किया गया।"
+        : "Reset distance calculation to selected mandi."
+    );
+    void fetchAdvice(undefined, null);
+  };
+
+  const fetchAdvice = async (
+    overrideLocation?: string,
+    overrideCoords?: { lat: number; lon: number; label: string } | null
+  ) => {
     const activeLocation = overrideLocation || farmerLocation;
+    const activeCoords = overrideCoords !== undefined ? overrideCoords : farmerCoords;
     if (overrideLocation) {
       setFarmerLocation(overrideLocation);
     }
@@ -415,6 +501,8 @@ export default function HomePage() {
         postWhereToSellSpatial({
           crop: crop,
           farmerLocation: activeLocation,
+          lat: activeCoords?.lat,
+          lon: activeCoords?.lon,
           quantityQuintals: quantity,
           radiusKm: 150
         }).catch(() => null),
@@ -433,6 +521,8 @@ export default function HomePage() {
           : postWhereToSellSpatial({
               crop: crop,
               farmerLocation: activeLocation,
+              lat: activeCoords?.lat,
+              lon: activeCoords?.lon,
               quantityQuintals: quantity,
               radiusKm: 150
             }).catch(() => null),
@@ -1800,6 +1890,11 @@ export default function HomePage() {
                       shrinkageText={t.transitShrinkage}
                       sourceAssumptionText={t.sourceAssumption}
                       sourceMeasuredText={t.sourceMeasured}
+                      originLabel={farmerCoords ? farmerCoords.label : farmerLocation}
+                      isUsingGps={Boolean(farmerCoords)}
+                      locatingGps={locatingGps}
+                      onUseFarmerLocation={handleUseFarmerLocation}
+                      onClearFarmerLocation={handleClearFarmerLocation}
                       onSelectMandi={
                         whereData?.provenance === "real" && !whereData?.is_synthetic
                           ? (target) => {

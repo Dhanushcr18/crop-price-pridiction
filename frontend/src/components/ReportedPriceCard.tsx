@@ -42,19 +42,139 @@ export const ReportedPriceCard: React.FC<ReportedPriceCardProps> = ({
     );
   }
 
+  // Reusable helper for Highest Rate & Latest Reported cards across Karnataka
+  const renderStateReferences = () => {
+    const highest = priceData.state_highest_reference;
+    const latest = priceData.state_latest_reference;
+    if (!highest && !latest) return null;
+
+    return (
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {highest && (
+          <button
+            type="button"
+            onClick={() => onSelectMandi?.(highest.mandi)}
+            disabled={!onSelectMandi}
+            className={`w-full text-left bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-3xl p-4 shadow-sm flex flex-col justify-between gap-2.5 transition-all ${
+              onSelectMandi
+                ? "hover:bg-amber-100/80 dark:hover:bg-amber-900/40 hover:border-amber-400 hover:shadow-md cursor-pointer group"
+                : "cursor-default"
+            }`}
+          >
+            <div className="space-y-1">
+              <div className="flex items-center gap-1.5 text-amber-800 dark:text-amber-300 text-[11px] font-black uppercase tracking-wider">
+                <span className="material-symbols-outlined text-[16px]">trending_up</span>
+                <span>
+                  {language === "kn"
+                    ? "ರಾಜ್ಯದ ಗರಿಷ್ಠ ದರ"
+                    : language === "hi"
+                    ? "राज्य का उच्चतम भाव"
+                    : "Highest Rate (Karnataka)"}
+                </span>
+              </div>
+              <div className="text-2xl font-black text-amber-950 dark:text-amber-100 tabular-nums">
+                {formatCurrency(highest.modal_price)}
+                <span className="text-xs font-bold text-amber-700 dark:text-amber-300 ml-1">/qtl</span>
+              </div>
+              <div className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                Range: {formatCurrency(highest.min_price)} – {formatCurrency(highest.max_price)}
+              </div>
+            </div>
+            <div className="space-y-1 pt-2 border-t border-amber-200/70 dark:border-amber-800/60">
+              <p className="text-xs text-amber-900/85 dark:text-amber-200/85 font-medium truncate">
+                <strong>{highest.mandi}</strong>
+                {highest.district ? ` (${highest.district})` : ""} • {highest.date}
+              </p>
+              {onSelectMandi && (
+                <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-amber-800 dark:text-amber-300 group-hover:underline">
+                  <span>
+                    {language === "kn"
+                      ? `${highest.mandi} ನೋಡಿ`
+                      : language === "hi"
+                      ? `${highest.mandi} देखें`
+                      : `View ${highest.mandi}`}
+                  </span>
+                  <span className="material-symbols-outlined text-[14px] transition-transform group-hover:translate-x-0.5">
+                    arrow_forward
+                  </span>
+                </span>
+              )}
+            </div>
+          </button>
+        )}
+
+        {latest && (
+          <button
+            type="button"
+            onClick={() => onSelectMandi?.(latest.mandi)}
+            disabled={!onSelectMandi}
+            className={`w-full text-left bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 rounded-3xl p-4 shadow-sm flex flex-col justify-between gap-2.5 transition-all ${
+              onSelectMandi
+                ? "hover:bg-sky-100/80 dark:hover:bg-sky-900/40 hover:border-sky-400 hover:shadow-md cursor-pointer group"
+                : "cursor-default"
+            }`}
+          >
+            <div className="space-y-1">
+              <div className="flex items-center gap-1.5 text-sky-800 dark:text-sky-300 text-[11px] font-black uppercase tracking-wider">
+                <span className="material-symbols-outlined text-[16px]">public</span>
+                <span>
+                  {language === "kn"
+                    ? "ಇತ್ತೀಚಿನ ವರದಿಯಾದ ದರ"
+                    : language === "hi"
+                    ? "ताज़ा दर्ज भाव"
+                    : "Latest Reported Price"}
+                </span>
+              </div>
+              <div className="text-2xl font-black text-sky-900 dark:text-sky-100 tabular-nums">
+                {formatCurrency(latest.modal_price)}
+                <span className="text-xs font-bold text-sky-700 dark:text-sky-300 ml-1">/qtl</span>
+              </div>
+              <div className="text-[11px] font-semibold text-sky-700 dark:text-sky-300">
+                Range: {formatCurrency(latest.min_price)} – {formatCurrency(latest.max_price)}
+              </div>
+            </div>
+            <div className="space-y-1 pt-2 border-t border-sky-200/70 dark:border-sky-800/60">
+              <p className="text-xs text-sky-900/85 dark:text-sky-200/85 font-medium truncate">
+                <strong>{latest.mandi}</strong>
+                {latest.district ? ` (${latest.district})` : ""} • {latest.date}
+              </p>
+              {onSelectMandi && (
+                <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-sky-700 dark:text-sky-300 group-hover:underline">
+                  <span>
+                    {language === "kn"
+                      ? `${latest.mandi} ನೋಡಿ`
+                      : language === "hi"
+                      ? `${latest.mandi} देखें`
+                      : `View ${latest.mandi}`}
+                  </span>
+                  <span className="material-symbols-outlined text-[14px] transition-transform group-hover:translate-x-0.5">
+                    arrow_forward
+                  </span>
+                </span>
+              )}
+            </div>
+          </button>
+        )}
+      </div>
+    );
+  };
+
   // 2. Not Available in this Mandi
   if (priceData.status === "Not available" || !priceData.available || !priceData.headline_price) {
     return (
-      <div className="bg-white dark:bg-surface-dark border border-divider dark:border-divider-dark rounded-3xl p-6 shadow-card space-y-3 text-center">
-        <div className="w-12 h-12 rounded-2xl bg-surface-low dark:bg-surface-low-dark text-ink-muted flex items-center justify-center mx-auto">
-          <span className="material-symbols-outlined text-[28px]">event_busy</span>
+      <div className="space-y-4">
+        <div className="bg-white dark:bg-surface-dark border border-divider dark:border-divider-dark rounded-3xl p-6 shadow-card space-y-3 text-center">
+          <div className="w-12 h-12 rounded-2xl bg-surface-low dark:bg-surface-low-dark text-ink-muted flex items-center justify-center mx-auto">
+            <span className="material-symbols-outlined text-[28px]">event_busy</span>
+          </div>
+          <h4 className="font-extrabold text-base text-ink dark:text-ink-dark">
+            {priceData.message || `${crop} is not reported at ${mandi}`}
+          </h4>
+          <p className="text-xs text-ink-muted">
+            {priceData.date ? t.latestReportedOn.replace("{date}", priceData.date) : "No reporting history in the KSAMB panel"}
+          </p>
         </div>
-        <h4 className="font-extrabold text-base text-ink dark:text-ink-dark">
-          {priceData.message || `${crop} is not reported at ${mandi}`}
-        </h4>
-        <p className="text-xs text-ink-muted">
-          {priceData.date ? t.latestReportedOn.replace("{date}", priceData.date) : "No reporting history in the KSAMB panel"}
-        </p>
+        {renderStateReferences()}
       </div>
     );
   }
@@ -184,56 +304,8 @@ export const ReportedPriceCard: React.FC<ReportedPriceCardProps> = ({
         )}
       </div>
 
-      {/* Latest Karnataka State Reference when selected mandi report is stale */}
-      {priceData.is_stale && priceData.state_latest_reference && (
-        <button
-          type="button"
-          onClick={() => onSelectMandi?.(priceData.state_latest_reference!.mandi)}
-          disabled={!onSelectMandi}
-          className={`w-full text-left bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 rounded-3xl p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all ${
-            onSelectMandi
-              ? "hover:bg-sky-100/80 dark:hover:bg-sky-900/40 hover:border-sky-400 hover:shadow-md cursor-pointer group"
-              : "cursor-default"
-          }`}
-        >
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 text-sky-800 dark:text-sky-300 text-xs font-black uppercase tracking-wider">
-              <span className="material-symbols-outlined text-[18px]">public</span>
-              <span>Latest Karnataka Reported Price</span>
-            </div>
-            <p className="text-xs text-sky-900/80 dark:text-sky-200/80 font-medium">
-              <strong>{priceData.state_latest_reference.mandi}</strong>
-              {priceData.state_latest_reference.district
-                ? ` (${priceData.state_latest_reference.district})`
-                : ""}{" "}
-              • {priceData.state_latest_reference.date} • {priceData.state_latest_reference.source}
-            </p>
-            {onSelectMandi && (
-              <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-sky-700 dark:text-sky-300 group-hover:underline pt-0.5">
-                <span>
-                  {language === "kn"
-                    ? `${priceData.state_latest_reference.mandi} ಮಾರುಕಟ್ಟೆ ತೆರೆಯಿರಿ`
-                    : language === "hi"
-                    ? `${priceData.state_latest_reference.mandi} मंडी खोलें`
-                    : `View ${priceData.state_latest_reference.mandi}`}
-                </span>
-                <span className="material-symbols-outlined text-[14px] transition-transform group-hover:translate-x-0.5">
-                  arrow_forward
-                </span>
-              </span>
-            )}
-          </div>
-          <div className="text-left sm:text-right shrink-0">
-            <div className="text-xl sm:text-2xl font-black text-sky-900 dark:text-sky-100 tabular-nums">
-              {formatCurrency(priceData.state_latest_reference.modal_price)}
-              <span className="text-xs font-bold text-sky-700 dark:text-sky-300 ml-1">/qtl</span>
-            </div>
-            <div className="text-[11px] font-semibold text-sky-700 dark:text-sky-300">
-              Range: {formatCurrency(priceData.state_latest_reference.min_price)} – {formatCurrency(priceData.state_latest_reference.max_price)}
-            </div>
-          </div>
-        </button>
-      )}
+      {/* Highest Rate & Latest Reported Price across Karnataka */}
+      {renderStateReferences()}
 
       {/* Honest Notice Card replacing Forecast Fan Chart */}
       <div className="bg-surface-low dark:bg-surface-low-dark border border-divider dark:border-divider-dark rounded-3xl p-5 shadow-sm space-y-2">
