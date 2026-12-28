@@ -404,7 +404,7 @@ export const translations: Record<Language, AppTranslations> = {
     langHi: "हिन्दी",
     langEn: "English",
 
-    welcomeTitle: "ಈರುಳ್ಳಿ ಮಾರಾಟಕ್ಕೆ ಸರಿಯಾದ ಸಮಯ ಮತ್ತು ಮಂಡಿ ಆಯ್ಕೆ",
+    welcomeTitle: "ಬೆಳೆಗಳ ಮಾರಾಟಕ್ಕೆ ಸರಿಯಾದ ಸಮಯ ಮತ್ತು ಮಂಡಿ ಆಯ್ಕೆ",
     welcomeSubtitle: "ಮಂಡಿ ದರ, ಸಾಗಣೆ ವೆಚ್ಚ ಮತ್ತು ದಾಸ್ತಾನು ಲೆಕ್ಕಾಚಾರ ಮಾಡಿ ಹೆಚ್ಚು ಲಾಭ ಪಡೆಯಿರಿ.",
     welcomePromise: "ಸಂಪೂರ್ಣ ಉಚಿತ ಮತ್ತು ಪ್ರಾಮಾಣಿಕ ಸಲಹೆ",
     startBtn: "ಪ್ರಾರಂಭಿಸಿ",
@@ -769,7 +769,7 @@ export const translations: Record<Language, AppTranslations> = {
     langHi: "हिन्दी",
     langEn: "English",
 
-    welcomeTitle: "प्याज बेचने का सही समय और सही मंडी",
+    welcomeTitle: "फसलें बेचने का सही समय और सही मंडी",
     welcomeSubtitle: "मंडी भाव, भाड़ा खर्च और भंडारण का सही हिसाब लगाकर अधिक मुनाफा कमाएं।",
     welcomePromise: "पूरी तरह निशुल्क और पारदर्शी सलाह",
     startBtn: "शुरू करें",
@@ -1133,7 +1133,7 @@ export const translations: Record<Language, AppTranslations> = {
     langHi: "हिन्दी",
     langEn: "English",
 
-    welcomeTitle: "Where and when to sell your onions",
+    welcomeTitle: "Where and when to sell your crops",
     welcomeSubtitle: "Compare nearby mandis, freight costs, and storage decay to maximize your take-home cash.",
     welcomePromise: "100% free, honest advice with uncertainty ranges",
     startBtn: "Start",
