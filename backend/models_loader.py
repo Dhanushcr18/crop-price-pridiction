@@ -65,6 +65,8 @@ class AdvisorService:
         self.registry: Dict[str, Any] = {}
         self.pair_counts: Dict[tuple, int] = {}
         self.pair_latest_date: Dict[tuple, str] = {}
+        self.pair_key_counts: Dict[tuple, int] = {}
+        self.pair_key_latest_date: Dict[tuple, str] = {}
         self.mandi_latest_date: Dict[str, str] = {}
         self.hist_mandis_lower: List[str] = []
 
@@ -182,6 +184,10 @@ class AdvisorService:
             self.pair_counts = {k: int(v) for k, v in counts.items()}
             p_dates = self.history_df.groupby(["_crop_l", "_mandi_l"])["date"].max()
             self.pair_latest_date = {k: v.strftime("%Y-%m-%d") for k, v in p_dates.items() if pd.notna(v)}
+            k_counts = self.history_df.groupby(["_crop_key", "_mandi_l"]).size()
+            self.pair_key_counts = {k: int(v) for k, v in k_counts.items()}
+            k_dates = self.history_df.groupby(["_crop_key", "_mandi_l"])["date"].max()
+            self.pair_key_latest_date = {k: v.strftime("%Y-%m-%d") for k, v in k_dates.items() if pd.notna(v)}
             m_dates = self.history_df.groupby("_mandi_l")["date"].max()
             self.mandi_latest_date = {k: v.strftime("%Y-%m-%d") for k, v in m_dates.items() if pd.notna(v)}
             self.hist_mandis_lower = sorted(self.history_df["_mandi_l"].unique().tolist())
@@ -422,17 +428,31 @@ class AdvisorService:
             is_all_quarantined = raw_m in self.fully_quarantined_mandis
 
             # Check if mandi has clean reports
+            import re as _re
+            crop_keys = set()
+            if crop:
+                ck = _re.sub(r"[^a-z0-9]", "", crop.strip().lower())
+                if ck in ("arecanut", "arecanutbetelnutsupari"):
+                    crop_keys = {"arecanut", "arecanutbetelnutsupari"}
+                elif ck:
+                    crop_keys = {ck}
+
             matching_rows = []
             for df_src in [self.panel_df, self.non_quintal_df]:
                 if df_src is None or df_src.empty or "mandi" not in df_src.columns:
                     continue
                 source_markets = df_src["mandi"].fillna("").astype(str).str.upper()
                 market_rows = df_src[source_markets.isin(market_aliases)]
-                if crop and "crop" in market_rows.columns:
-                    crop_name = crop.strip().lower()
-                    market_rows = market_rows[
-                        market_rows["crop"].fillna("").astype(str).str.strip().str.lower() == crop_name
-                    ]
+                if crop_keys and "crop" in market_rows.columns:
+                    row_keys = (
+                        market_rows["crop"]
+                        .fillna("")
+                        .astype(str)
+                        .str.strip()
+                        .str.lower()
+                        .str.replace(r"[^a-z0-9]", "", regex=True)
+                    )
+                    market_rows = market_rows[row_keys.isin(crop_keys)]
                 if not market_rows.empty:
                     matching_rows.append(market_rows)
 
@@ -452,20 +472,20 @@ class AdvisorService:
             # Check history count for Tier A eligibility
             hist_last = None
             hist_count = 0
-            if crop:
-                crop_l = crop.strip().lower()
+            if crop_keys:
                 hist_aliases = set()
                 for alias in market_aliases:
                     a_l = alias.lower()
                     hist_aliases.add(a_l)
                     hist_aliases.update(self._resolve_hist_mandi(alias))
                 for h_m in hist_aliases:
-                    cnt = self.pair_counts.get((crop_l, h_m), 0)
-                    if cnt > 0:
-                        hist_count = max(hist_count, cnt)
-                        p_date = self.pair_latest_date.get((crop_l, h_m))
-                        if p_date:
-                            hist_last = max(hist_last, p_date) if hist_last else p_date
+                    for ck in crop_keys:
+                        cnt = self.pair_key_counts.get((ck, h_m), 0)
+                        if cnt > 0:
+                            hist_count += cnt
+                            p_date = self.pair_key_latest_date.get((ck, h_m))
+                            if p_date:
+                                hist_last = max(hist_last, p_date) if hist_last else p_date
             else:
                 for alias in market_aliases:
                     a_l = alias.lower()

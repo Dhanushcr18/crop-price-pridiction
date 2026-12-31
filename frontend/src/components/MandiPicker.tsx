@@ -283,11 +283,14 @@ export const MandiPicker: React.FC<MandiPickerProps> = ({
 
             // Tier & Quarantine Badges
             let badgeClass = "bg-surface-low text-ink-muted border-divider/60";
-            let badgeText = m.tier === "Tier B" ? t.tierBBadge : t.tierCBadge;
+            let badgeText = t.tierCBadge;
 
             if (isQuarantined) {
               badgeClass = "bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800";
               badgeText = t.dataUnderReview;
+            } else if (m.tier === "Tier A") {
+              badgeClass = "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800";
+              badgeText = t.tierABadge;
             } else if (m.tier === "Tier B") {
               badgeClass = "bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800";
               badgeText = t.tierBBadge;
