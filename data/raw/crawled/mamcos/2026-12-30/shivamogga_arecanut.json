@@ -1,0 +1,32 @@
+{
+  "source": "Malnad Areca Marketing Co-operative Society Limited (MAMCOS)",
+  "source_url": "https://mamcos.info/areca-market-rates",
+  "location": "APMC Yard, Sagar Road, Shivamogga - 577204",
+  "reported_date": "2026-12-30",
+  "unit": "Quintal",
+  "currency": "INR",
+  "records": [
+    {
+      "state": "Karnataka",
+      "district": "Shivamogga",
+      "market": "Shivamogga APMC",
+      "commodity": "Arecanut(Betelnut/Supari)",
+      "variety": "RASHI EDI",
+      "arrival_date": "2026-12-30",
+      "min_price": 39899.0,
+      "max_price": 43099.0,
+      "modal_price": 40989.0
+    },
+    {
+      "state": "Karnataka",
+      "district": "Shivamogga",
+      "market": "Shivamogga APMC",
+      "commodity": "Arecanut(Betelnut/Supari)",
+      "variety": "NEWGBL",
+      "arrival_date": "2026-12-30",
+      "min_price": 20199.0,
+      "max_price": 33699.0,
+      "modal_price": 25199.0
+    }
+  ]
+}
